@@ -1,6 +1,9 @@
 # DRiPPI Caustics: Finite-Variance Unbiased SDS Rendering via Parabolic Pre-Image Unfolding
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25039043.svg)](https://doi.org/10.5281/zenodo.25039043)
+
 **Author:** Daniel Turchiano (`turchiad@gmail.com`)  
+**DOI:** [`10.5281/zenodo.25039043`](https://doi.org/10.5281/zenodo.25039043)  
 **Paper:** [PDF (`paper/drippi_caustics.pdf`)](paper/drippi_caustics.pdf) · [LaTeX (`paper/drippi_caustics.tex`)](paper/drippi_caustics.tex) · [BibTeX (`paper/references.bib`)](paper/references.bib)  
 **Machine-Checked Proofs:** [16 Standalone Module Proof PDFs (`proofs/pdfs/`)](proofs/pdfs/README.md) · [Proof Companion (`proofs/PROOFS_COMPANION.md`)](proofs/PROOFS_COMPANION.md) · [Lean 4 Suite (`proofs/DRiPPIProofs/`)](proofs/DRiPPIProofs/)  
 **Core GPU Kernel:** [`src/shaders/drippi_core.hlsli`](src/shaders/drippi_core.hlsli) (114 lines / 91 LOC, register-resident HLSL)
