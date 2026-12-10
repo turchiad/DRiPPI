@@ -1,0 +1,113 @@
+% Programmatically generated from experiments/results/*.json
+
+\newcommand{\TableMain}{
+\begin{table*}[t]
+\centering
+\caption{Head-to-head RTX~4090 Vulkan~1.3 benchmark across five $768\times 768$ scenes (6-run ABBA/BAAB medians $\pm$ 95\% CI of total GPU time including primary G-buffer; 0~NaN/Inf, 0~SPPM hash overflows). Bold marks lowest linear HDR RMSE per scene; \SpecPoly{} is our shared $8\times 8$ tile-assisted multi-start Newton proxy reproducing the $P_b=1$ variance regime of~\cite{fan2024specular,fan2025bernstein}, and SPPM ($r_0^*$) uses per-scene oracle-tuned initial radius $r_0^*$ (DRiPPI uses fixed defaults).}
+\label{tab:main}
+\footnotesize
+\setlength{\tabcolsep}{4.0pt}
+\renewcommand{\arraystretch}{0.96}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrrr@{}}
+\toprule
+Scene & Method & GPU Time (ms) & HDR RMSE & Fold RMSE & sRGB PSNR (dB) & Flux Err & Max $L$ \\
+\midrule
+Sunlit Pool (1-b.\ SDS) & \textbf{\textsf{DRiPPI-UltraFast}} & $2.68 \pm 0.01$ & 0.1827 & 0.5723 & 36.73 & $+0.08\%$ & 63.8 \\
+ & \textbf{\textsf{DRiPPI-Fast}} & $5.81 \pm 0.35$ & 0.1855 & 0.5818 & 36.33 & $-0.01\%$ & 67.2 \\
+ & \textbf{\textsf{DRiPPI-General}} & $14.75 \pm 0.27$ & 0.1185 & 0.3681 & 38.39 & $-0.03\%$ & 53.0 \\
+ & \textbf{\textsf{DRiPPI-Adaptive}} & $15.63 \pm 0.50$ & 0.1315 & 0.4101 & 38.39 & $0.00\%$ & 72.1 \\
+ & \SpecPoly{} & $14.21 \pm 0.59$ & 0.1684 & 0.5281 & 38.58 & $-0.03\%$ & 105.0 \\
+ & SMS & $13.94 \pm 0.50$ & 0.2222 & 0.6991 & 38.78 & $0.00\%$ & 169.1 \\
+ & SPPM ($r_0^*$) & $12.47 \pm 0.02$ & \textbf{0.1005} & 0.2760 & 30.98 & $+0.01\%$ & 19.5 \\
+ & Global LT & $14.19 \pm 0.05$ & 0.5574 & 1.4904 & 10.25 & $-75.87\%$ & 0.3 \\
+\midrule
+Golden Ring ($A_2$+$A_3$ SDS) & \textbf{\textsf{DRiPPI-UltraFast}} & $3.66 \pm 0.12$ & 0.0226 & 0.1095 & 40.46 & $+0.01\%$ & 6.3 \\
+ & \textbf{\textsf{DRiPPI-Fast}} & $7.30 \pm 0.17$ & 0.0227 & 0.1096 & 40.25 & $+0.01\%$ & 6.5 \\
+ & \textbf{\textsf{DRiPPI-General}} & $20.42 \pm 3.29$ & 0.0150 & 0.0728 & 44.80 & $+0.01\%$ & 5.7 \\
+ & \textbf{\textsf{DRiPPI-Adaptive}} & $20.79 \pm 0.67$ & 0.0104 & 0.0502 & 45.01 & $-0.02\%$ & 5.6 \\
+ & \SpecPoly{} & $28.80 \pm 4.02$ & 0.0473 & 0.2297 & 45.78 & $+0.09\%$ & 29.3 \\
+ & SMS & $31.27 \pm 4.63$ & 0.1112 & 0.5397 & 31.04 & $+0.41\%$ & 65.0 \\
+ & SPPM ($r_0^*$) & $28.57 \pm 0.03$ & \textbf{0.0092} & 0.0384 & 34.02 & $0.00\%$ & 4.4 \\
+\midrule
+Refr.\ Crystal (2-b.\ SDS) & \textbf{\textsf{DRiPPI-UltraFast}} & $11.68 \pm 0.24$ & 0.2264 & 2.5984 & 34.38 & $-0.98\%$ & 47.9 \\
+ & \textbf{\textsf{DRiPPI-Fast}} & $35.78 \pm 4.16$ & 0.2229 & 2.5565 & 34.30 & $-0.34\%$ & 47.9 \\
+ & \textbf{\textsf{DRiPPI-General}} & $119.78 \pm 18.52$ & 0.1367 & 1.5689 & 36.33 & $-0.35\%$ & 48.5 \\
+ & \textbf{\textsf{DRiPPI-Adaptive}} & $120.89 \pm 10.74$ & 0.1024 & 1.1190 & 36.52 & $-0.31\%$ & 39.3 \\
+ & \SpecPoly{} & $140.47 \pm 20.87$ & 0.2601 & 2.9473 & 35.72 & $-0.61\%$ & 107.3 \\
+ & SMS & $203.22 \pm 60.02$ & 0.7056 & 6.5085 & 28.88 & $+0.16\%$ & 321.9 \\
+ & SPPM ($r_0^*$) & $182.67 \pm 0.39$ & \textbf{0.0355} & 0.3412 & 38.52 & $-0.01\%$ & 31.9 \\
+\midrule
+36-Facet $C^0$ Crystal & \textbf{\textsf{DRiPPI-UltraFast}} & $39.45 \pm 5.28$ & 0.0837 & 0.6634 & 31.74 & $-2.20\%$ & 18.6 \\
+ & \textbf{\textsf{DRiPPI-Fast}} & $39.79 \pm 2.40$ & 0.0837 & 0.6634 & 31.74 & $-2.20\%$ & 18.6 \\
+ & \textbf{\textsf{DRiPPI-General}} & $180.97 \pm 13.09$ & 0.0469 & 0.4143 & 34.26 & $-2.21\%$ & 10.5 \\
+ & \textbf{\textsf{DRiPPI-Adaptive}} & $179.73 \pm 9.40$ & 0.0432 & 0.3737 & 34.34 & $-2.14\%$ & 10.2 \\
+ & \SpecPoly{} & $136.12 \pm 10.52$ & 0.0595 & 0.5690 & 34.08 & $-2.52\%$ & 27.3 \\
+ & SMS & $253.18 \pm 69.51$ & 0.1844 & 1.4331 & 26.99 & $-3.78\%$ & 24.9 \\
+ & SPPM ($r_0^*$) & $164.02 \pm 0.30$ & \textbf{0.0133} & 0.0993 & 40.11 & $0.00\%$ & 7.9 \\
+\midrule
+Direct Pool (Wide SD) & \textbf{\textsf{DRiPPI-UltraFast}} & $2.98 \pm 0.02$ & 0.1884 & 0.5924 & 37.14 & $+0.20\%$ & 77.7 \\
+ & \textbf{\textsf{DRiPPI-Fast}} & $6.61 \pm 0.18$ & 0.1886 & 0.5936 & 36.72 & $-0.02\%$ & 78.9 \\
+ & \textbf{\textsf{DRiPPI-General}} & $15.97 \pm 0.66$ & 0.1422 & 0.4467 & 39.37 & $-0.02\%$ & 81.9 \\
+ & \textbf{\textsf{DRiPPI-Adaptive}} & $16.44 \pm 0.38$ & 0.0980 & 0.3056 & 39.37 & $-0.04\%$ & 62.4 \\
+ & \SpecPoly{} & $16.51 \pm 0.67$ & 0.2943 & 0.9292 & 39.62 & $-0.03\%$ & 205.8 \\
+ & SMS & $15.02 \pm 0.75$ & 0.2641 & 0.8328 & 38.16 & $-0.08\%$ & 184.0 \\
+ & SPPM ($r_0^*$) & $14.34 \pm 0.06$ & 0.1940 & 0.5370 & 24.53 & $+0.01\%$ & 30.6 \\
+ & Global LT & $14.08 \pm 0.13$ & \textbf{0.0925} & 0.1730 & 26.08 & $0.00\%$ & 53.5 \\
+\bottomrule
+\end{tabular*}
+\end{table*}
+}
+
+\newcommand{\TableZTest}{
+\begin{table*}[t]
+\centering
+\caption{Equal-time matched 32-seed GPU unbiasedness $z$-test ($768\times 768$, RTX~4090, independent-seed fold mask). On Golden Ring all four DRiPPI tiers satisfy $|z|<1$, and \textsf{DRiPPI-Adaptive} cuts 32-seed average RMSE by $15\times$ vs.\ \SpecPoly{} and $3.5\times$ vs.\ SPPM ($r_0^*$); on Sunlit Pool \textsf{DRiPPI-General} cuts 32-seed RMSE by $26\times$ vs.\ \SpecPoly{} and $2.8\times$ vs.\ SPPM ($r_0^*$) (\textsf{Adaptive}: $24.8\times$ / $2.7\times$), whereas SPPM's gather-kernel blur plateaus at $2.7\times$--$3.5\times$ higher pixelwise RMSE.}
+\label{tab:ztest}
+\footnotesize
+\setlength{\tabcolsep}{4.0pt}
+\renewcommand{\arraystretch}{0.96}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrr@{}}
+\toprule
+Scene & Method & Whole-Image Bias & Whole-Image $z$ & Top-10\% Fold Bias & Fold $z$ & 32-Seed Avg RMSE \\
+\midrule
+Sunlit Pool (1-b.\ SDS) & \textbf{\textsf{DRiPPI-UltraFast}} & $+0.082\%$ & $+9.41$ & $-0.244\%$ & $-7.16$ & 0.05726 \\
+ & \textbf{\textsf{DRiPPI-Fast}} & $-0.008\%$ & $-0.90$ & $-0.078\%$ & $-2.08$ & 0.04627 \\
+ & \textbf{\textsf{DRiPPI-General}} & $-0.015\%$ & $-2.95$ & $-0.103\%$ & $-5.11$ & 0.03062 \\
+ & \textbf{\textsf{DRiPPI-Adaptive}} & $-0.016\%$ & $-2.84$ & $-0.106\%$ & $-4.77$ & 0.03217 \\
+ & \SpecPoly{} & $+0.291\%$ & $+1.42$ & $+1.107\%$ & $+1.36$ & 0.79711 \\
+ & SMS & $+0.009\%$ & $+0.41$ & $-0.009\%$ & $-0.11$ & 0.08088 \\
+ & SPPM ($r_0^*$) & $+0.002\%$ & $+1.02$ & $-0.106\%$ & $-24.75$ & 0.08623 \\
+\midrule
+Golden Ring ($A_2$+$A_3$ SDS) & \textbf{\textsf{DRiPPI-UltraFast}} & $-0.008\%$ & $-0.75$ & $-0.027\%$ & $-0.77$ & 0.00442 \\
+ & \textbf{\textsf{DRiPPI-Fast}} & $-0.011\%$ & $-0.96$ & $-0.027\%$ & $-0.75$ & 0.00438 \\
+ & \textbf{\textsf{DRiPPI-General}} & $-0.003\%$ & $-0.41$ & $-0.003\%$ & $-0.10$ & 0.00295 \\
+ & \textbf{\textsf{DRiPPI-Adaptive}} & $+0.001\%$ & $+0.10$ & $+0.013\%$ & $+0.74$ & 0.00214 \\
+ & \SpecPoly{} & $+0.330\%$ & $+3.95$ & $+1.078\%$ & $+3.99$ & 0.03204 \\
+ & SMS & $+0.180\%$ & $+1.71$ & $+0.614\%$ & $+1.80$ & 0.03646 \\
+ & SPPM ($r_0^*$) & $-0.009\%$ & $-3.11$ & $-0.261\%$ & $-40.56$ & 0.00750 \\
+\bottomrule
+\end{tabular*}
+\end{table*}
+}
+
+\newcommand{\TableInstant}{
+\begin{table*}[t]
+\centering
+\caption{Negative ablation (measured in the same counterbalanced ABBA/BAAB session): replacing Pass-3 unfolded rays in \textsf{DRiPPI-UltraFast} with 0-ray analytical slab quadrature (\textsf{DRiPPI-Instant}). Removing Pass-3 rays saves 11.9\%--25.9\% on smooth scenes while degrading HDR RMSE $1.92\times$--$8.22\times$ and collapsing flux by $-23.24\%$ on coarse $C^0$ geometry.}
+\label{tab:instant}
+\footnotesize
+\setlength{\tabcolsep}{4.0pt}
+\renewcommand{\arraystretch}{0.96}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrrr@{}}
+\toprule
+Scene & UltraFast (ms) & Instant (ms) & Time $\Delta t$ & UltraFast RMSE & Instant RMSE & RMSE Ratio & Instant Flux Err & PSNR $\Delta$ \\
+\midrule
+Sunlit Pool (1-b.\ SDS) & 2.68 & 2.36 & $-11.9\%$ & 0.1827 & 1.1098 & \textbf{6.08$\times$} & $+11.01\%$ & $-5.41$~dB \\
+Golden Ring ($A_2$+$A_3$ SDS) & 3.66 & 2.72 & $-25.9\%$ & 0.0226 & 0.1616 & \textbf{7.14$\times$} & $+18.82\%$ & $-10.95$~dB \\
+Refr.\ Crystal (2-b.\ SDS) & 11.68 & 8.80 & $-24.7\%$ & 0.2264 & 0.4345 & \textbf{1.92$\times$} & $-4.37\%$ & $-10.33$~dB \\
+36-Facet $C^0$ Crystal & 39.45 & 5.39 & $-86.3\%$ & 0.0837 & 0.4304 & \textbf{5.14$\times$} & $-23.24\%$ & $-12.51$~dB \\
+Direct Pool (Wide SD) & 2.98 & 2.62 & $-12.3\%$ & 0.1884 & 1.5480 & \textbf{8.22$\times$} & $+16.94\%$ & $-6.90$~dB \\
+\bottomrule
+\end{tabular*}
+\end{table*}
+}

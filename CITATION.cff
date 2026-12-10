@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+title: "DRiPPI Caustics: Finite-Variance Unbiased SDS Rendering via Parabolic Pre-Image Unfolding"
+message: "If you use this paper, Lean 4 proofs, benchmark data, or renderer, please cite it as below."
+type: software
+authors:
+  - family-names: "Turchiano"
+    given-names: "Daniel"
+    email: "turchiad@gmail.com"
+abstract: >-
+  A camera-driven, register-resident GPU integrator for specular-diffuse-specular
+  (SDS) caustics that unfolds fold-straddling pixels into a 15-float parabolic
+  light-direction pre-image with exact solid-angle Jacobian ||r||^-3 and
+  cleared-Je Balance-Heuristic MIS, backed by 108 machine-checked Lean 4
+  theorems and lemmas across 16 modules and a four-tier Vulkan 1.3 renderer
+  (DRiPPI-UltraFast, DRiPPI-Fast, DRiPPI-General, and DRiPPI-Adaptive).
+keywords:
+  - physically based rendering
+  - caustics
+  - specular-diffuse-specular light transport
+  - specular manifold sampling
+  - multiple importance sampling
+  - catastrophe optics
+  - formal verification
+  - lean4
+  - vulkan
+license: MIT
+repository-code: "https://github.com/turchiad/DRiPPI"
+date-released: "2026-12-10"

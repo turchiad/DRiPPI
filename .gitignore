@@ -1,0 +1,31 @@
+# Build artifacts & staged local tools
+build/
+*.exe
+*.obj
+*.pdb
+*.spv
+
+# Lean 4 downloaded dependencies & compiled olean cache (reproducible via `lake build`)
+proofs/.lake/
+
+# Large regenerable raw HDR/PPM renders (all logged JSON metrics & PNG/PDF figures are tracked)
+experiments/results/renders/
+experiments/results/smoke/
+experiments/results/unbiased_ztest/
+tests/gpu_sanity/out/
+
+# LaTeX build intermediates
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.log
+paper/*.out
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.synctex.gz
+paper/*.bcf
+paper/*.run.xml
+
+# Python caches
+__pycache__/
+*.pyc

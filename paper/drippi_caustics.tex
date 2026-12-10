@@ -1,0 +1,771 @@
+\documentclass[sigconf,nonacm,balance=false]{acmart}
+\settopmatter{printacmref=false, printfolios=true}
+\setcopyright{none}
+\acmConference[]{}{}
+\acmBooktitle{}
+\hypersetup{pdfauthor={Daniel Turchiano},pdftitle={DRiPPI Caustics: Finite-Variance Unbiased SDS Rendering via Parabolic Pre-Image Unfolding}}
+
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{listings}
+\usepackage{placeins}
+\usepackage{array}
+\emergencystretch=2.2em
+\raggedbottom
+
+% Tight, uniform SIGGRAPH float spacing and generous float fractions
+\renewcommand{\topfraction}{0.90}
+\renewcommand{\dbltopfraction}{0.90}
+\renewcommand{\textfraction}{0.08}
+\renewcommand{\dblfloatpagefraction}{0.82}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{11pt plus 2pt minus 2pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+\setlength{\dblfloatsep}{9pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{5pt}
+\setlength{\belowcaptionskip}{2pt}
+
+% Crisp SIGGRAPH-style captions: bold label ("Figure 2:") + regular-weight body
+\captionsetup{
+  font=small,
+  labelfont=bf,
+  textfont=normalfont,
+  justification=justified,
+  singlelinecheck=true
+}
+\captionsetup[table]{
+  font=small,
+  labelfont=bf,
+  textfont=normalfont,
+  position=top,
+  singlelinecheck=false
+}
+\captionsetup[lstlisting]{
+  font=small,
+  labelfont=bf,
+  textfont=normalfont,
+  justification=raggedright,
+  singlelinecheck=false
+}
+
+% Compact, breakable sans-serif macros for tier names (eliminates right-margin spills)
+\newcommand{\DRGen}{\textsf{DRiPPI-\allowbreak General}}
+\newcommand{\DRAdapt}{\textsf{DRiPPI-\allowbreak Adaptive}}
+\newcommand{\DRFast}{\textsf{DRiPPI-\allowbreak Fast}}
+\newcommand{\DRUF}{\textsf{DRiPPI-\allowbreak UltraFast}}
+\newcommand{\DRInst}{\textsf{DRiPPI-\allowbreak Instant}}
+\newcommand{\SpecPoly}{\textsf{SpecPoly$^*$}}
+
+% Stark monochrome code listing style (tuned per appendix for 1-page-per-kernel fit)
+\lstdefinelanguage{HLSL}{
+  morekeywords={struct,void,bool,uint,uint2,int,int2,float,float2,float3,float4,const,out,inout,if,else,for,while,return,continue,loop,unroll,numthreads},
+  sensitive=true,
+  morecomment=[l]{//},
+  morecomment=[s]{/*}{*/},
+}
+\lstset{
+  language=HLSL,
+  basicstyle=\ttfamily\fontsize{5.4}{6.25}\selectfont,
+  keywordstyle=\bfseries,
+  commentstyle=\itshape\color{black!62},
+  numbers=left,
+  numberstyle=\tiny\color{black!50},
+  numbersep=4pt,
+  frame=tb,
+  rulecolor=\color{black!45},
+  framerule=0.5pt,
+  columns=fullflexible,
+  keepspaces=true,
+  breaklines=true,
+  breakatwhitespace=true,
+  showstringspaces=false,
+  aboveskip=3pt,
+  belowskip=3pt,
+}
+
+% Clean upright ACM/SIGGRAPH theorem environments
+\theoremstyle{definition}
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+
+% Programmatically generated booktabs tables
+\input{tables.tex}
+
+\begin{document}
+
+\title{DRiPPI Caustics: Finite-Variance Unbiased SDS Rendering via Parabolic Pre-Image Unfolding}
+
+\author{Daniel Turchiano}
+\affiliation{%
+  \institution{Independent Researcher \;\textperiodcentered\; \texttt{turchiad@gmail.com}}
+  \country{}
+}
+\renewcommand{\shortauthors}{Daniel Turchiano}
+
+\begin{abstract}
+Caustics viewed through refractive or reflective interfaces (specular-diffuse-specular, or SDS, light transport) force a trade-off between biased density estimation and unbiased backward root-finding. Forward light tracing connects through a specular surface to a pinhole camera with probability zero. Stochastic progressive photon mapping (SPPM) resolves SDS paths reliably, yet finite gather kernels blur sharp creases and limit root-mean-square error (RMSE) to $\Omega(N^{-1/6})$ on singular fold cliffs. Unbiased backward manifold solvers preserve sharpness, but suffer infinite variance on fold-straddling pixels because receiver point-sampling divides by a vanishing light-transport Jacobian.
+
+We present \textbf{DRiPPI Caustics} (\emph{Double-Root Informed Parabolic Pre-Image Caustics}), a camera-driven, register-resident GPU integrator that removes caustic singularities without splat buffers or atomics. We prove that image-space warping retains infinite variance under any approximate curved fold boundary. Instead, DRiPPI snaps near-fold pixels onto the local double-root vertex to orient a 15-float parabolic box $W_\omega$ in light-direction space. Area-preserving parabolic shear yields an exact closed-form solid-angle Jacobian and square-root-free inverse PDF. Combining unfolded sampling with defensive backward root-finding via cleared-denominator Balance MIS cancels the vanishing Jacobian identically, restoring finite variance, exponential firefly tail bounds, and minimax-optimal $\Theta(N^{-3/4})$ single-pass convergence.
+
+Implemented in a compact register-resident HLSL core backed by machine-checked Lean~4 proofs, DRiPPI spans four tiers: unbiased \DRGen{} ($\Theta(N^{-3/4})$), boundary-refining \DRAdapt{} ($\Theta(N^{-9/8})$), tile-amortized \DRFast{}, and real-time \DRUF{} (2.68--11.68~ms on smooth $768^2$ RTX~4090 scenes). Across five 3D Vulkan~1.3 scenes, our unbiased tiers cut linear HDR RMSE by $1.3\times$--$4.5\times$ in one frame and $15\times$--$26\times$ over 32 seeds versus deterministic multi-root backward sampling, eliminating fold fireflies. Against per-scene oracle-tuned SPPM, untuned DRiPPI achieves $+7.4$ to $+14.8$~dB higher sRGB PSNR on 1-bounce caustics and $2.8\times$--$3.5\times$ lower 32-seed equal-time RMSE, while identifying where forward photons win on wide SD views and zoomed-in 2-bounce crystals.
+\end{abstract}
+
+% =============================================================================
+% FIGURE 1: FULL-WIDTH 7.00-IN TEASER (BOTH FULL CONTEXT SCENES + 1:1 CROPS)
+% Fills Page 1 harmoniously with Abstract so Section 1 begins cleanly on Page 2
+% =============================================================================
+\begin{teaserfigure}
+  \centering
+  \setlength{\tabcolsep}{2.8pt}
+  \renewcommand{\arraystretch}{0.82}
+  \scriptsize
+  \begin{tabular}{@{}cccccc@{}}
+    \textbf{Full Scene (\textsf{Adaptive})} & \textbf{Reference} & \textbf{\DRAdapt{}} & \textbf{\DRFast{}} & \textbf{\SpecPoly{}} & \textbf{SPPM ($r_0^*$)} \\[2pt]
+    \includegraphics[width=0.151\textwidth]{figures/tiles/teaser_pool_hero.png} &
+    \includegraphics[width=0.151\textwidth]{figures/tiles/teaser_pool_sds_ref_crop.png} &
+    \includegraphics[width=0.151\textwidth]{figures/tiles/teaser_pool_sds_drippi_adapt_crop.png} &
+    \includegraphics[width=0.151\textwidth]{figures/tiles/teaser_pool_sds_drippi_fast_crop.png} &
+    \includegraphics[width=0.151\textwidth]{figures/tiles/teaser_pool_sds_specpoly_crop.png} &
+    \includegraphics[width=0.151\textwidth]{figures/tiles/teaser_pool_sds_sppm_crop.png} \\
+    Sunlit Pool ($15.6$~ms) & max $L=30.8$ & $15.6$~ms / $0.132$ & $5.8$~ms / $0.186$ & $14.2$~ms / $0.168$ & $12.5$~ms / $0.101$ \\[2pt]
+    \includegraphics[width=0.151\textwidth]{figures/tiles/teaser_ring_hero.png} &
+    \includegraphics[width=0.151\textwidth]{figures/tiles/teaser_ring_sds_ref_crop.png} &
+    \includegraphics[width=0.151\textwidth]{figures/tiles/teaser_ring_sds_drippi_adapt_crop.png} &
+    \includegraphics[width=0.151\textwidth]{figures/tiles/teaser_ring_sds_drippi_fast_crop.png} &
+    \includegraphics[width=0.151\textwidth]{figures/tiles/teaser_ring_sds_specpoly_crop.png} &
+    \includegraphics[width=0.151\textwidth]{figures/tiles/teaser_ring_sds_sppm_crop.png} \\
+    Golden Ring ($20.8$~ms) & max $L=4.86$ & $20.8$~ms / $0.0104$ & $7.3$~ms / $0.0227$ & $28.8$~ms / $0.0473$ & $28.6$~ms / $0.0092$ \\[2pt]
+    \multicolumn{2}{c}{\raisebox{0.036\textwidth}{\includegraphics[width=0.295\textwidth]{figures/fig_err_colorbar.pdf}}} &
+    \includegraphics[width=0.151\textwidth]{figures/tiles/teaser_pool_drippi_adapt_err.png} &
+    \includegraphics[width=0.151\textwidth]{figures/tiles/teaser_pool_drippi_fast_err.png} &
+    \includegraphics[width=0.151\textwidth]{figures/tiles/teaser_pool_specpoly_err.png} &
+    \includegraphics[width=0.151\textwidth]{figures/tiles/teaser_pool_sppm_err.png} \\
+    \multicolumn{2}{c}{Pool 1:1 inset (clipped at $1.2$)} & $0.33$ / max $21.1$ & $0.72$ / max $54.7$ & $0.60$ / max $55.7$ & $0.34$ / max $11.7$
+  \end{tabular}
+  \caption{DRiPPI Caustics on two $768\times 768$ 3D SDS scenes (RTX~4090, Vulkan~1.3; Rows~1--2: GPU time / full-frame HDR RMSE). \emph{Row~1:} Sunlit mosaic pool (\DRAdapt{}, white box = 1:1 inset). \emph{Row~2:} Curved-mirror golden cardioid ring ($A_2$ fold, $A_3$ cusp). \emph{Row~3:} Linear HDR RMS error on the pool inset (clipped at $1.2$ to show SPPM's dark-tile grain; labels give inset RMSE / max error, exposing \SpecPoly{}'s $55.7$ fireflies). \DRAdapt{} cuts single-frame RMSE $1.3\times$--$4.5\times$ over \SpecPoly{} ($15\times$--$25\times$ over 32 seeds) with $+7.4$ to $+11.0$~dB higher sRGB PSNR than SPPM ($r_0^*$).}
+  \label{fig:teaser}
+\end{teaserfigure}
+
+\maketitle
+
+% Begin Section 1 at the top of Page 2
+\clearpage
+
+% =============================================================================
+\section{Introduction}
+% =============================================================================
+
+Look down into a sunlit swimming pool or into a polished metallic ring reflected in a curved mirror. The bright caustic filaments across the floor arise from light that refracts or reflects through a curved specular surface ($S$), scatters off a diffuse receiver ($D$), and crosses a specular interface a second time ($S$) before entering the camera~\cite{kajiya1986rendering}. Rendering these specular-diffuse-specular (SDS) paths accurately and quickly remains difficult because every existing family of light-transport integrators encounters a distinct bottleneck.
+
+Forward light tracing (\textsf{BDPT $t=1$})~\cite{arvo1986backward,lafortune1993bidirectional,veach1994bidirectional} handles direct-view \emph{SD} caustics efficiently, yet connecting a light path through a specular surface to a pinhole camera succeeds with probability zero. Biased density estimators such as Photon Mapping~\cite{jensen1996global}, Stochastic Progressive Photon Mapping (SPPM)~\cite{hachisuka2009stochastic}, and Vertex Connection and Merging / Unified Path Sampling (VCM/UPS)~\cite{georgiev2012light,hachisuka2012path} resolve SDS paths reliably, but convolving discontinuous caustic crests with a finite gather kernel blurs sharp highlights and restricts root-mean-square error (RMSE) to $\Omega(N^{-1/3})$ on smooth caustics and $\Omega(N^{-1/6})$ on singular fold cliffs.
+
+Unbiased backward manifold solvers---including Specular Manifold Sampling (SMS)~\cite{zeltner2020specular}, Path Cuts~\cite{wang2020pathcuts}, Specular Polynomials~\cite{fan2024specular}, and Bernstein Bounds for Caustics~\cite{fan2025bernstein}---trace from the camera to a receiver point $\mathbf{x}$ and solve for the specular paths illuminating $\mathbf{x}$. Each solution contributes radiance divided by the Jacobian determinant $J_\Phi(\boldsymbol{\omega}) = |\det D\Phi(\boldsymbol{\omega})|$ of the light-to-receiver transport map $\Phi$. Along the curved bright edge of a caustic ribbon (an $A_2$ fold, where two light paths merge into a double root) or at the pointed tip where two edges meet (an $A_3$ cusp, where three light paths merge), $J_\Phi$ vanishes. Although the physical irradiance $E(s) \propto s^{-1/2}$ (or radial distance $d^{-2/3}$ at a cusp) integrates to finite energy, its square $s^{-1}$ (or $d^{-4/3}$) is non-integrable. Every backward point-sampling estimator therefore has strictly infinite variance on fold-straddling pixels, producing persistent single-pixel fireflies even when every specular root is isolated deterministically (branch discovery probability $P_b = 1$).
+
+One might attempt to cure this divergence directly in pixel space by fitting the local fold curve $g(x)$ inside the pixel and importance-sampling sub-pixel offsets with $q(s) \propto 1/\sqrt{s - g(x)}$. We prove in Section~\ref{sec:theory} that this strategy is mathematically fragile: if an approximate curve $\tilde{g}$ differs from the true fold $g$ at even a single point, a positive-width 2D curved strip remains uncovered by the singular warp and the 2D variance stays $+\infty$. At an $A_3$ cusp tip, both the second derivative and the extrinsic curvature of the fold curve diverge, so no finite-curvature pixel-space frame exists.
+
+Instead, consider holding a smoothly curved sheet above a table (Figure~\ref{fig:sheet}). Where the sheet turns back over itself, its vertical projection folds onto a sharp crease on the table, even though the sheet itself is smooth everywhere. Caustics have the exact same geometry. Pairing each receiver hit $\mathbf{x}$ with its incoming light direction $\boldsymbol{\omega}$ lifts the folded caustic onto a smooth Lagrangian manifold $\mathcal{L}$ in ray phase space. Projecting $\mathcal{L}$ onto the receiver creates the $J_\Phi = 0$ crease; integrating over the unfolded light direction $\boldsymbol{\omega}$ before projection evaluates a smooth, bounded integrand everywhere, including directly on folds and cusps.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.92\columnwidth]{figures/fig_sheet_intuition.pdf}
+  \caption{Unfolding intuition: pairing floor hits $\mathbf{x}$ with light directions $\boldsymbol{\omega}$ lifts the caustic onto a smooth Lagrangian manifold $\mathcal{L}$. Vertical projection $\pi$ collapses its fold crease ($J_\Phi = 0$) onto a sharp caustic fold separating the shadow from the lit caustic.}
+  \label{fig:sheet}
+\end{figure}
+
+We introduce \textbf{DRiPPI Caustics} (\emph{Double-Root Informed Parabolic Pre-Image Caustics}), a camera-driven GPU integrator built on this unfolding principle. On pixels straddling a caustic crease, DRiPPI snaps onto the local \emph{double-root} vertex where two light paths coalesce; that vertex directly informs the orientation, parabolic shear, and tight angular bounds of a 15-float sampling box $W_\omega$ in light-direction space. Drawing 2D-stratified forward directions through $W_\omega$, inverting eye-side refraction via analytical ray differentials, and combining unfolded sampling with defensive backward root-finding via cleared-denominator Balance-Heuristic MIS~\cite{veach1995optimally} cancels $J_\Phi = 0$ identically. The entire core kernel fits in a 114-line HLSL header (91 lines of code, Appendix~\ref{app:core}) requiring neither screen-space splat buffers nor atomics.
+
+Our contributions are:
+\begin{enumerate}
+  \item \textbf{Singularity, MIS, and minimax theory~\mbox{(Section~\ref{sec:theory})}:} Four core results backed by 108 machine-checked Lean~4 theorems and lemmas showing why pixel-space curve warps and conditional area-light backward estimators retain infinite variance, why parabolic unfolding with cleared-denominator Balance MIS restores finite variance and exponential firefly bounds, and why our single-pass ($\Theta(N^{-3/4})$) and two-pass ($\Theta(N^{-9/8})$) schemes approach sharp information-theoretic accuracy floors.
+  \item \textbf{Double-root 15-float unfolding kernel~\mbox{(Section~\ref{sec:algo})}:} A register-resident parameterization with unit-Jacobian parabolic shear, exact closed-form solid-angle Jacobian, closed-form universal pre-image half-width, and analytical $2\times 2$ SDS eye inversion.
+  \item \textbf{Four-tier GPU architecture and evaluation (Sections~\ref{sec:algo} and~\ref{sec:eval}):} Four tiers sharing one core kernel (\DRGen{}, \DRAdapt{}, \DRFast{}, and 2.68--11.68~ms \DRUF{} on smooth $768^2$ scenes), evaluated on an RTX~4090 across five 3D scenes via 32-seed $z$-tests, equal-time Pareto sweeps, and a 0-ray ablation (\DRInst{}).
+\end{enumerate}
+
+% =============================================================================
+\section{Related Work}
+% =============================================================================
+
+\paragraph{Photon Mapping and Density Estimation}
+Photon Mapping~\cite{jensen1996global,jensen2001realistic}, Progressive Photon Mapping~\cite{hachisuka2008progressive}, Stochastic Progressive Photon Mapping (SPPM)~\cite{hachisuka2009stochastic}, its probabilistic and adaptive convergence analyses~\cite{knaus2011progressive,kaplanyan2013adaptive}, and Vertex Connection and Merging / Unified Path Sampling (VCM/UPS)~\cite{georgiev2012light,hachisuka2012path} render SDS caustics by tracing photons from light sources and estimating radiance within contracting gather kernels at diffuse eye vertices. Photon Differentials~\cite{schjoth2007photon} orient anisotropic kernels along caustic streaks, while path-space regularization~\cite{kaplanyan2013path} widens specular lobes to trade bias for variance. Because every gather kernel smooths across discontinuous caustic cliffs, finite-budget RMSE obeys $\Omega(N^{-1/3})$ on smooth sheets and $\Omega(N^{-1/6})$ on fold cliffs. DRiPPI eliminates gather kernels and screen-space splat buffers, preserving crisp fold edges at matched GPU budgets (and running $2.1\times$--$7.8\times$ faster than Table~\ref{tab:main}'s SPPM runs on 1-bounce scenes at $+5.4$ to $+12.6$~dB higher sRGB PSNR in our tile-amortized real-time tiers).
+
+\paragraph{Backward Specular Manifold Solvers}
+Early geometric-optics algorithms traced curved reflectors analytically~\cite{mitchell1992illumination}, tracked specular perturbations~\cite{chen2000theory}, and solved refractive paths on triangle meshes via Newton iteration~\cite{walter2009single}. Modern Monte Carlo methods formulate specular chains as manifold root-finding: Manifold Exploration~\cite{jakob2012manifold} and Manifold Next Event Estimation~\cite{hanika2015manifold} walk tangent planes with Newton iterations, while Specular Manifold Sampling (SMS)~\cite{zeltner2020specular} constructs an unbiased stochastic estimator via reciprocal-probability geometric trials. Subsequent work guides seed placement via Manifold Path Guiding~\cite{fan2023manifold} and amortizes real-time manifold walks across tiles and frames via sample-space partitioning with spatiotemporal resampling (PSMS-ReSTIR)~\cite{hong2025sample}. Deterministic multi-root solvers---Path Cuts~\cite{wang2020pathcuts}, Specular Polynomials~\cite{fan2024specular}, and Bernstein Bounds for Caustics~\cite{fan2025bernstein}---eliminate stochastic discovery variance ($P_b = 1$) by isolating every specular root within each triangle or patch. Slope-Space Integrals~\cite{loubet2020slope} instead integrate analytically over microfacet slopes for glossy next-event estimation, complementing rather than unfolding ideal specular folds where microfacet roughness vanishes.
+
+Isolating every root deterministically or resampling backward seeds solves discovery variance ($P_b < 1$), yet does not remove fold-singularity variance: point-evaluating a receiver location $\mathbf{x}$ still divides by $J_\Phi \to 0$, keeping the pixel-space integrand outside $L^2$. DRiPPI is directly complementary to backward manifold solvers, pairing with any backward root-finder (Newton, SMS, or exact algebraic solvers) on smooth regions and as a defensive MIS branch while unfolding fold-straddling pixels into light-direction space.
+
+\paragraph{Differentials, MIS, Catastrophe Optics, and Verification}
+Our analytical $2\times 2$ transport Jacobians build on pencil tracing~\cite{shinya1987principles} and ray/path differentials~\cite{igehy1999tracing,suykens2001path}. Our two-chart estimator combines unfolded and backward branches via Veach's Balance Heuristic~\cite{veach1995optimally,veach1997robust}: while global variance-optimal and continuous MIS~\cite{kondapaneni2019optimal,west2020continuous} can further lower variance by accounting for subtracted squared-mean terms via global solves, Balance MIS uniquely minimizes the pointwise second moment in closed form and enables our register-resident cleared-denominator cancellation of $J_\Phi \to 0$. Our singularity classification draws from singularity theory and catastrophe optics~\cite{whitney1955singularities,thom1975structural,berry1980catastrophe,arnold1985singularities}. We verify our core mathematical identities and bounds in Lean~4~\cite{demoura2021lean4}, and note that DRiPPI's register-resident kernel can be paired orthogonally with spatiotemporal resampling frameworks such as ReSTIR/GRIS~\cite{bitterli2020spatiotemporal,lin2022generalized,hong2025sample}.
+
+% =============================================================================
+\section{Single-Pixel Walkthrough}
+% =============================================================================
+
+Before stating formal theorems, we trace conceptually what happens to a single pixel $P = [i_x, i_x+1] \times [i_y, i_y+1]$ straddling a bright caustic crease on the sunlit pool floor in Figure~\ref{fig:teaser}.
+
+\paragraph{Step 1: Eye-Side Patch}
+We trace the camera ray through the center and four corners of $P$, refracting across the water surface to the floor. Whenever the eye-side surface maps $P$ one-to-one onto the floor without folding over itself (checked via consistent orientation across all four corners), we cache the pixel's floor footprint, bounding box, and local linear eye inverse for Step~4.
+
+\paragraph{Step 2: Double-Root Fold Snapping}
+If $P$ lies safely inside a smooth caustic sheet away from any crease, 2D-stratified backward root-finding already converges at $O(N^{-1})$, so DRiPPI stays inactive and adds zero unfolding cost. Near a caustic crease, two distinct light paths approach one another and merge into a \emph{double root} on the fold ridge, where the light-transport Jacobian becomes ill-conditioned. Starting from any ill-conditioned seed or near-miss Newton trajectory, we project along the collapsing direction onto a local 1D parabola and snap directly to its double-root vertex, locating the fold direction $\mathbf{d}_f$ and measuring how close the pixel sits to the crease.
+
+\paragraph{Step 3: Parabolic Pre-Image Box $W_\omega$}
+Because a caustic crease bends across the floor, the light directions $\boldsymbol{\omega}$ landing inside square pixel $P$ form a thin curved crescent in direction space. An axis-aligned rectangle around that crescent wastes most samples on empty misses. Using the snapped double-root vertex $\mathbf{d}_f$, we align a local orthonormal frame $(\mathbf{d}_f, \mathbf{e}_1, \mathbf{e}_2)$ to the fold tangent and collapsing direction, fit the pre-image parabolic shear $\gamma$ with two offset rays, and wrap the crescent tightly in a 15-float sheared box $W_\omega$ (Figure~\ref{fig:unfolding}b). Because the parabolic shear preserves 2D area ($\det = 1$), mapping flat box coordinates to the unit sphere yields an exact closed-form solid-angle density (Section~\ref{sec:theory}).
+
+\paragraph{Step 4: Stratified Unfolded Sampling and Balance MIS}
+Inside $W_\omega$, the radiance integrand is smooth and bounded everywhere, even directly on the fold where $J_\Phi = 0$. We draw a 2D-stratified grid of directions in $W_\omega$ and trace each ray forward through the water to its floor hit $\mathbf{x}_i$. Whenever $\mathbf{x}_i$ lands inside $P$'s floor bounding box, analytical Newton iteration inverts eye-side refraction to recover the exact sub-pixel coordinate inside $P$. Combining these forward hits with defensive backward samples via cleared-denominator Balance MIS cancels $J_\Phi = 0$ identically while eliminating any clipping bias from light branches outside $W_\omega$.
+
+% =============================================================================
+\newpage
+\section{Mathematical Foundations}
+\label{sec:theory}
+% =============================================================================
+
+We formulate DRiPPI for point lights and ideal delta specular chains under a unit-area box pixel filter on $P = [i_x, i_x+1] \times [i_y, i_y+1]$ ($|P|=1$); smooth pixel filters simply multiply $\Phi_L$, while area lights and glossy surfaces apply the formulation conditionally per sampled emitter point or microfacet offset. Let $\Phi : D_\Phi \subseteq S^2 \to \mathbb{R}^2$ map valid incoming light directions $\boldsymbol{\omega}$ through a 1- or 2-bounce specular chain $S_{\text{light}}$ to receiver point $\mathbf{x} = \Phi(\boldsymbol{\omega})$, and let $\Psi_{\text{eye}} : P \to \mathbb{R}^2$ map sub-pixel coordinates $\mathbf{p}\in P$ through the eye-side specular interface to the receiver. When $\Psi_{\text{eye}}$ is a diffeomorphism on $P$ with Jacobian determinant $J_e(\mathbf{p}) = |\det D\Psi_{\text{eye}}(\mathbf{p})| > 0$, changing variables between pixel space and light-direction space expresses the exact SDS pixel radiance in two equivalent forms:
+\begin{align}
+  I(P)
+  &= \int_P \sum_{\boldsymbol{\omega} \in \Phi^{-1}(\Psi_{\text{eye}}(\mathbf{p}))} \frac{\Phi_L(\boldsymbol{\omega}, \mathbf{p})}{J_\Phi(\boldsymbol{\omega})}\,\mathrm{d}\mathbf{p} \nonumber\\
+  &= \int_{\Phi^{-1}(\Psi_{\text{eye}}(P))} \frac{\Phi_L(\boldsymbol{\omega}, \mathbf{p}(\boldsymbol{\omega}))}{J_e(\mathbf{p}(\boldsymbol{\omega}))}\,\mathrm{d}\boldsymbol{\omega},
+  \label{eq:sds_change_of_vars}
+\end{align}
+where $\mathbf{p}(\boldsymbol{\omega}) = \Psi_{\text{eye}}^{-1}(\Phi(\boldsymbol{\omega}))$, $\Phi_L(\boldsymbol{\omega}, \mathbf{p})$ collects light emission, Fresnel and Beer-Lambert throughput along both chains, and receiver BRDF (hereafter $\Phi_L(\boldsymbol{\omega})$), $D\Phi(\boldsymbol{\omega})$ denotes the $2\times 2$ transport Jacobian matrix, and $J_\Phi(\boldsymbol{\omega}) = |\det D\Phi(\boldsymbol{\omega})|$ is its scalar determinant.
+
+Our theory unfolds in four steps: (1) why pixel-space sampling and curve warps cannot fix the $J_\Phi = 0$ divergence; (2) why area lights and glossy lobes do not remove conditional variance; (3) how parabolic light-direction unfolding and cleared-$J_e$ Balance MIS restore finite variance and exponential firefly bounds; and (4) why our single-pass and two-pass boundary-refining schemes achieve information-theoretic accuracy floors far steeper than photon density estimation.
+
+\subsection{Why Pixel-Space Point Sampling and Warps Fail}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/fig_snell.pdf}
+  \caption{Computed 2D Snell's-law refraction from point light $L$ through a plano-convex glass lens $S_{\text{light}}$ ($n=1.5$). Pixel $P$ straddles the caustic fold ($J_\Phi = 0$, vermilion) separating the shadow (0 rays) from the lit caustic where two ray branches cross (blue pair meeting at $\mathbf{x}_0$).}
+  \label{fig:snell}
+\end{figure}
+
+By Whitney's theorem~\cite{whitney1955singularities}, folds ($A_2$) and cusps ($A_3$) are the only structurally stable singularities of smooth maps between 2D manifolds ($\Phi: S^2 \to \mathbb{R}^2$). Across Arnold's broader cuspoid hierarchy $A_k$ ($k \ge 2$, where $k$ rays coalesce along a caustic edge: fold $A_2$, cusp $A_3$, swallowtail $A_4$, \dots)~\cite{arnold1985singularities}, irradiance scales near the boundary as $s^{-(k-1)/k}$. Its integral over $(0,\Delta]$ is finite ($k\Delta^{1/k} < \infty$), conserving energy, whereas its square $s^{-2(k-1)/k} \ge s^{-1}$ diverges on every $(0,\Delta]$. Thus every pixel-space backward estimator lies in $L^1 \setminus L^2$ and has strictly infinite variance (Figure~\ref{fig:snell}).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/fig_a2_divergence.pdf}
+  \caption{Computed 2D floor irradiance $E_{\text{lens}}(s)$ of the glass lens in Figure~\ref{fig:snell}: $E_{\text{lens}}(s) \sim c\,s^{-1/2} \in L^1 \setminus L^2$ diverges as $s \to 0^+$ at fold $g$ before ending at rim/TIR cutoff $s_{\max}$. Any approximate curve $\tilde{g} \neq g$ leaves an uncovered strip of width $\delta > 0$ whose variance stays $+\infty$ (Theorem~\ref{thm:obstruction}).}
+  \label{fig:divergence}
+\end{figure}
+
+% Placed on Page 4 so figure* lands directly at top of Page 5 above Section 4.2
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig_unfolding.pdf}
+  \caption{Unfolding from folded receiver space into the parabolic pre-image box $W_\omega$ under a shared integrand color scale for a smooth non-constant radiance factor $\Phi_L$. \textbf{(a)} In floor space $(x_1, x_2)$, $\Phi_L/J_\Phi \propto s^{-1/2}$ blows up along fold $g$ beside the shadow. \textbf{(b)} Unfolding $\Phi^{-1}$ maps the lit portion of pixel $P$ onto a curved crescent where $\Phi_L/J_e$ varies smoothly and stays bounded everywhere---including at fold vertex $\mathbf{d}_f$---separating $\mathbf{x}_0$'s two incoming rays $\boldsymbol{\omega}_1, \boldsymbol{\omega}_2$ inside sheared box $W_\omega$ (Eq.~\eqref{eq:parabolic_map}).}
+  \label{fig:unfolding}
+\end{figure*}
+
+In principle, ideal zero-variance importance sampling~\cite{kahn1953methods} matches $q \propto f$. Fitting the fold curve $g(x)$ inside the pixel and drawing sub-pixel points from a singular inverse-square-root warp $q_{\tilde{g}}$ might seem sufficient to cancel this divergence, yet any curve-fitting error breaks the cancellation:
+
+\begin{theorem}[Failure of Pixel-Space Importance Warping]
+\label{thm:obstruction}
+Let $g : \mathbb{R} \to \mathbb{R}$ be a continuous fold curve inducing $f(x,y) = \frac{1}{2}(y-g(x))^{-1/2}\mathbf{1}_{y>g(x)}$, and let $\tilde{g}$ be any continuous approximation (line, parabola, or spline) defining $q_{\tilde{g}}(x,y) = c/\sqrt{|y-\tilde{g}(x)|}$ ($c>0$). If $\tilde{g}(x_0) \neq g(x_0)$ at even one point $x_0 \in (a,b)$, then there exist $a \le x_1 < x_2 \le b$ and $\varepsilon > 0$ such that on the 2D lit strip $\{(x,y) : x\in(x_1,x_2],\, g(x) < y \le g(x)+\varepsilon\}$, the second moment (and hence variance) diverges:
+\begin{equation}
+  \iint \frac{f(x,y)^2}{q_{\tilde{g}}(x,y)}\,\mathrm{d}x\,\mathrm{d}y \;=\; +\infty.
+  \label{eq:warp_div}
+\end{equation}
+On the canonical $A_3$ cusp $g_{\text{cusp}}(x) = a x^{2/3}$ ($a>0$), $|g_{\text{cusp}}''(x)| = \frac{2}{9}a x^{-4/3} \to \infty$ and the extrinsic curvature $|g''|/(1+g'^2)^{3/2} \sim \frac{3}{4a^2} x^{-1/3} \to \infty$ as $x \to 0^+$, so no finite-curvature transverse frame exists at a cusp tip.
+\end{theorem}
+\begin{proof}[Proof sketch]
+Because $g$ and $\tilde{g}$ are continuous and distinct at $x_0$, there is a sub-interval $(x_1, x_2]$ and separation $\delta > 0$ with $|\tilde{g}(x) - g(x)| \ge 2\delta$. On the thin lit strip $t = y - g(x) \in (0, \delta]$, we have $|y - \tilde{g}(x)| \ge \delta$, so $q_{\tilde{g}} \le c/\sqrt{\delta}$ (Figure~\ref{fig:divergence}). Changing variables to $(x, t)$ gives $f^2 / q_{\tilde{g}} \ge \frac{\sqrt{\delta}}{4c}\, t^{-1}$, whose 2D integral diverges by Tonelli's theorem. Differentiating $a x^{2/3}$ twice yields both $A_3$ blowup rates directly.
+\end{proof}
+
+A second natural objection is that real scenes have finite area lights or glossy microfacet lobes, which blur caustic singularities into bounded physical images. Yet standard backward Monte Carlo still fails:
+
+\begin{proposition}[Infinite Conditional Variance under Area Lights]
+\label{prop:arealight}
+Let a finite area light or glossy lobe of width $\sigma > 0$ induce the conditional fold integrand $f(\ell, s) = \frac{1}{2}(s-\ell)^{-1/2}\mathbf{1}_{s>\ell}$. Although the box-convolved marginal image $I(s) = \frac{1}{\sigma}\int_0^{\min(\sigma,s)} f(\ell, s)\,\mathrm{d}\ell \le 1/\sqrt{\sigma}$ is $C^{0,1/2}$ H\"older-continuous and uniformly bounded for all $s > 0$, standard backward Monte Carlo sampling $(\ell, s) \in (0,\sigma]\times(0,\Delta]$ jointly retains an infinite second moment (and hence infinite variance) for every pixel width $\Delta > 0$:
+\begin{equation}
+  \iint_{(0,\sigma]\times(0,\Delta]} f(\ell, s)^2\,\mathrm{d}\ell\,\mathrm{d}s \;=\; +\infty.
+  \label{eq:arealight_div}
+\end{equation}
+\end{proposition}
+\begin{proof}[Proof sketch]
+Integrating in $\ell$ first yields $I(s) = \sigma^{-1}(\sqrt{s} - \sqrt{\max(0, s-\sigma)}) \le \sigma^{-1/2}$. Squaring before integrating fixes each sample's light point $\ell \in (0, \min(\sigma,\Delta))$, leaving a non-integrable $1/(s-\ell)$ pole over $s \in (\ell, \Delta]$. Integrating over $\ell$ by Tonelli's theorem preserves $+\infty$.
+\end{proof}
+
+Rolle's theorem identifies the underlying topological obstacle: any continuous map $T$ differentiable on $(u_1, u_2)$ that sends two distinct light directions $u_1 < u_2$ to the same floor point $T(u_1) = T(u_2)$ must satisfy $T'(u_f) = 0$ at some intermediate fold $u_f \in (u_1, u_2)$. No coordinate warping in receiver space can eliminate that vanishing derivative; one must evaluate Eq.~\eqref{eq:sds_change_of_vars} in unfolded ray space before projection.
+
+% =============================================================================
+\subsection{Parabolic Pre-Image $W_\omega$ and Cleared-$J_e$ Balance MIS}
+% =============================================================================
+
+Near a snapped double-root fold direction $\mathbf{d}_f \in S^2$, let $(\mathbf{d}_f, \mathbf{e}_1, \mathbf{e}_2)$ be an orthonormal basis aligned to the fold tangent $\mathbf{e}_1$ (largest singular value $\sigma_1$) and collapsing direction $\mathbf{e}_2$ (smallest singular value $\sigma_2 \approx 0$). To track the curved pre-image crescent with parabolic shear $\gamma \in \mathbb{R}$, we map flat box coordinates $(a_1, a_2) \in [a_{1,\min},\allowbreak a_{1,\max}] \times [a_{2,\min},\allowbreak a_{2,\max}]$ to a unit light direction via
+\begin{equation}
+\begin{aligned}
+  \mathbf{r}(a_1, a_2) &= \mathbf{d}_f + (a_1 + \gamma a_2^2)\mathbf{e}_1 + a_2\mathbf{e}_2, \\
+  \boldsymbol{\omega}(a_1, a_2) &= \frac{\mathbf{r}(a_1, a_2)}{\|\mathbf{r}(a_1, a_2)\|},
+\end{aligned}
+  \label{eq:parabolic_map}
+\end{equation}
+defining the solid-angle pre-image box $W_\omega := \boldsymbol{\omega}([a_{1,\min},\allowbreak a_{1,\max}] \times [a_{2,\min},\allowbreak a_{2,\max}]) \subseteq S^2$. This box takes 15 floats: $(\mathbf{d}_f,\allowbreak \mathbf{e}_1,\allowbreak \mathbf{e}_2,\allowbreak \gamma,\allowbreak a_{1,\min},\allowbreak a_{1,\max},\allowbreak a_{2,\min},\allowbreak a_{2,\max},\allowbreak A_{\text{box}}^{-1})$, where $A_{\text{box}} = (a_{1,\max}-a_{1,\min})(a_{2,\max}-a_{2,\min})$.
+
+To combine $K$ overlapping forward pre-image boxes ($N_{1,k}$ samples drawn from solid-angle density $p_{1,k}$) with $N_2$ defensive backward pixel-space samples (whose induced manifold density over unit-area pixel $|P|=1$ is $p_2(\boldsymbol{\omega}) = J_\Phi(\boldsymbol{\omega}) / J_e(\mathbf{p})$), Veach's Balance Heuristic gives the per-sample contribution $\frac{1}{N_s}\frac{N_s p_s}{\sum_j N_j p_j}\frac{\Phi_L / J_e}{p_s} = \frac{\Phi_L}{J_e \sum_j N_j p_j}$. Multiplying $J_e$ directly into the denominator yields the \textbf{cleared-$J_e$ MIS contribution}:
+\begin{equation}
+  c_{\text{MIS}}(\boldsymbol{\omega}) \;=\; \frac{\Phi_L(\boldsymbol{\omega})}{\left(\sum_{k=1}^{K} N_{1,k}\, p_{1,k}(\boldsymbol{\omega})\right) J_e(\mathbf{p}) \;+\; N_2\, J_\Phi(\boldsymbol{\omega})}.
+  \label{eq:cleared_mis}
+\end{equation}
+Here, $J_\Phi$ cancels from the numerator and remains only as a nonnegative term in the denominator, which stays bounded below by $(\sum_{k=1}^{K} N_{1,k} p_{1,k}) J_e > 0$ even directly at $J_\Phi = 0$, without epsilon clamps. Summing Eq.~\eqref{eq:cleared_mis} directly over all forward hits landing in $P$ and all backward roots yields the complete estimator without an outer $1/N$ factor:
+\begin{equation}
+\begin{aligned}
+  \hat{I}(P) \;=\;& \sum_{k=1}^{K}\sum_{i=1}^{N_{1,k}} \mathbf{1}_P(\mathbf{p}(\boldsymbol{\omega}_{k,i}))\, c_{\text{MIS}}(\boldsymbol{\omega}_{k,i}) \\
+  &+\; \sum_{j=1}^{N_2}\sum_{\boldsymbol{\omega} \in \Phi^{-1}(\Psi_{\text{eye}}(\mathbf{p}_j))} c_{\text{MIS}}(\boldsymbol{\omega}).
+\end{aligned}
+  \label{eq:full_est}
+\end{equation}
+
+\begin{theorem}[Parabolic Jacobian, Unbiasedness, and Tail Bounds]
+\label{thm:mis_jacobian}
+For any orthonormal frame $(\mathbf{d}_f, \mathbf{e}_1, \mathbf{e}_2)$ and shear $\gamma \in \mathbb{R}$:
+\begin{enumerate}
+  \item \textbf{Exact solid-angle Jacobian and inverse PDF.} Central projection of Eq.~\eqref{eq:parabolic_map} satisfies
+  \begin{equation}
+    \left\|\frac{\partial\boldsymbol{\omega}}{\partial a_1} \times \frac{\partial\boldsymbol{\omega}}{\partial a_2}\right\| = \|\mathbf{r}(a_1, a_2)\|^{-3},
+    \label{eq:solid_angle_jac}
+  \end{equation}
+  and for any unit direction $\boldsymbol{\omega}$ with $\cos\theta_c = \boldsymbol{\omega}\cdot\mathbf{d}_f > 0$,
+  \begin{equation}
+    p_1(\boldsymbol{\omega}) \;=\; \frac{\mathbf{1}_{W_\omega}(\boldsymbol{\omega})}{A_{\text{box}}\,\cos^3\theta_c}.
+    \label{eq:pdf_omega}
+  \end{equation}
+  \item \textbf{Exact unbiasedness and Balance optimality.} Whenever $\Psi_{\text{eye}}$ is a diffeomorphism on $P$, $N_2 > 0$, $N_{1,k} \ge 0$, every backward root is enumerated, and boxes $W_{\omega,1},\dots,W_{\omega,K}$ are fixed (or statistically independent of the integration samples), we have $\mathbb{E}[\hat{I}(P)] = I(P)$ with zero kernel or clipping bias. Among all MIS partitions $\sum_s w_s = 1$, Balance MIS ($\beta=1$) uniquely minimizes the pointwise second-moment factor $\sum_s w_s^2 / (N_s p_s)$~\cite{veach1995optimally}.
+  \item \textbf{Uniform bound and exponential firefly suppression.} Assume $\Phi_L(\boldsymbol{\omega}) \in [0, \Phi_{\max}]$, $J_e(\mathbf{p}) \ge J_{e,\min} > 0$, and open-set coverage $p_1(\boldsymbol{\omega}) \ge p_{\min} > 0$ near the fold pre-image. For $K=1$ ($N_{1,1}=N_1$), each independent forward contribution $Y_i := \mathbf{1}_P(\mathbf{p}(\boldsymbol{\omega}_i))\,c_{\text{MIS}}(\boldsymbol{\omega}_i)$ obeys $Y_i \in [0, C/N_1]$ with $C = \Phi_{\max}/(J_{e,\min} p_{\min})$ independent of $J_\Phi \to 0$ (and backward roots inside $W_\omega$ obey the same cap $C/N_1$). Thus $\mathrm{Var}(\sum_{i=1}^{N_1} Y_i) \le C^2 / (4 N_1)$ and for all $\varepsilon > 0$,
+  \begin{equation}
+    \Pr\!\left(\sum_{i=1}^{N_1}(Y_i - \mathbb{E}[Y_i]) \ge \varepsilon\right) \;\le\; \exp\!\left(-\frac{2 N_1 \varepsilon^2}{C^2}\right).
+    \label{eq:hoeffding}
+  \end{equation}
+  Whenever $\bigcup_{k=1}^K W_{\omega,k}$ covers every fold intersecting $P$ in its interior, compactness yields $J_\Phi \ge J_{\Phi,\min} > 0$ on the complement, capping outside backward roots by $\Phi_{\max}/(N_2 J_{\Phi,\min})$ so the entire estimator $\hat{I}(P)$ has finite variance and sub-Gaussian tails; an undetected or $(K+1)$-th crossing fold reverts locally to $1/J_\Phi$ variance while remaining unbiased via the defensive branch.
+\end{enumerate}
+\end{theorem}
+\begin{proof}[Proof sketch]
+(1) Writing $u_1 = a_1 + \gamma a_2^2$ and $u_2 = a_2$, the shear Jacobian is upper-triangular with unit diagonal ($\det = 1$), so the chain rule reduces the cross product to central projection from the tangent plane onto $S^2$, which has Jacobian $\|\mathbf{r}\|^{-3}$ by frame invariance. Inverting $\mathbf{r} = \boldsymbol{\omega}/\cos\theta_c$ gives $\|\mathbf{r}\|^3 = \cos^{-3}\theta_c$ without square roots.
+(2) Taking expectations of Eq.~\eqref{eq:full_est} after applying Eq.~\eqref{eq:sds_change_of_vars} to the backward integral collapses the technique numerators $\sum_k N_{1,k} p_{1,k} J_e + N_2 J_\Phi$ against the identical denominator in Eq.~\eqref{eq:cleared_mis}; Cauchy-Schwarz proves $1 = (\sum_s w_s)^2 \le (\sum_s w_s^2 / (N_s p_s))(\sum_s N_s p_s)$ with equality uniquely at $w_s \propto N_s p_s$.
+(3) Dropping the nonnegative $N_2 J_\Phi$ term in Eq.~\eqref{eq:cleared_mis} bounds $c_{\text{MIS}} \le \Phi_{\max}/(N_1 p_{\min} J_{e,\min}) = C/N_1$ uniformly even at $J_\Phi = 0$, after which Popoviciu's~\cite{popoviciu1935equations} and Hoeffding's~\cite{hoeffding1963probability} inequalities apply immediately; outside $\bigcup_k W_{\omega,k}$, dropping the forward sum bounds $c_{\text{MIS}} \le \Phi_{\max}/(N_2 J_{\Phi,\min})$.
+\end{proof}
+
+% =============================================================================
+\subsection{Caustic Folding Number and Minimax Convergence}
+% =============================================================================
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/fig_folding_number.pdf}
+  \caption{Geometric meaning of the Caustic Folding Number $\mathcal{F} = \sqrt{\kappa_2\Delta}/\sigma_2$: affine $O(N^{-1})$ pre-images far from folds ($\mathcal{F} \ll 1$, left) versus curved double-sheet crescents captured by universal width $r^*$ near folds ($\mathcal{F} \gtrsim 1$, right).}
+  \label{fig:folding_number}
+\end{figure}
+
+Far from caustic creases, the pixel-space integrand is smooth and 2D-stratified backward sampling converges at $O(N^{-1})$~\cite{mitchell1996consequences,pilleboue2015variance}, faster than unfolded pre-image sampling. Under the lit-side quadratic fold normal form $s(a) = \frac{1}{2}\kappa_2 a^2$, a pixel center with angular offset $a_0 > 0$ along $\mathbf{e}_2$ from the fold vertex has normal distance $s_0 = \frac{1}{2}\kappa_2 a_0^2$ and collapsing singular value $\sigma_2 = \kappa_2 a_0$. The crossover between smooth pixel-space integration and unfolded direction-space integration is controlled by a dimensionless \textbf{Caustic Folding Number} (Figure~\ref{fig:folding_number}):
+\begin{equation}
+  \mathcal{F} \;:=\; \frac{\sqrt{\kappa_2\,\Delta}}{\sigma_2} \;=\; \sqrt{\frac{\Delta}{2 s_0}},
+  \label{eq:folding_number}
+\end{equation}
+where $\Delta$ is the pixel floor width, $\kappa_2$ is the fold-normal curvature, $\sigma_2$ is the smallest Jacobian singular value, and $s_0 > 0$ is the normal distance from the pixel center to the fold crease in meters. Taking the numerically stable Citardauq positive root of the local unfolding equation $\sigma_2 r^* + \frac{1}{2}\kappa_2 (r^*)^2 = \Delta$ gives a single non-singular \textbf{universal pre-image half-width}:
+\begin{equation}
+  r^*(\sigma_2, \kappa_2, \Delta) \;=\; \frac{2\Delta}{\sigma_2 + \sqrt{\sigma_2^2 + 2\kappa_2\Delta}},
+  \label{eq:universal_width}
+\end{equation}
+which smoothly interpolates from the linear inverse width $\Delta/\sigma_2$ at $\mathcal{F}\ll 1$ to the parabolic fold width $\sqrt{2\Delta/\kappa_2}$ directly at $\sigma_2 = 0$.
+
+When $\mathcal{F} \gtrsim 1$ and $W_\omega$ is sized by $r^*$, the unfolded radiance integrand $\Phi_L / J_e$ is smooth and bounded; the sole remaining discontinuity is the 1D pixel-boundary silhouette $\partial\Phi^{-1}(P)$ separating light directions that land inside pixel $P$ from those that miss it. Unfolding thus converts the $L^1\setminus L^2$ caustic fold into a bounded 2D step-discontinuity integral where classical 2D-stratified sampling~\cite{mitchell1996consequences,pilleboue2015variance} attains variance $O(N^{-3/2})$ (RMSE $O(N^{-3/4})$), because only $O(\sqrt{N})$ strata of an $m\times m$ grid ($N=m^2$) intersect $\partial\Phi^{-1}(P)$. Focusing a second independent refinement pass onto those $O(\sqrt{N})$ boundary strata breaks the non-adaptive $N^{-3/4}$ barrier to $O(N^{-9/8})$. A Bakhvalov/Yao adversarial construction~\cite{bakhvalov1959approximate,yao1977probabilistic} confirms these non-adaptive and adaptive rates match sharp information-theoretic floors far steeper than photon density estimation:
+
+\begin{theorem}[Minimax Convergence Floors for Caustics]
+\label{thm:minimax}
+For estimating the unfolded integral over $[0,1]^2$ of a unit-amplitude indicator ($B=1$) bounded by an unknown Lipschitz-1 pixel silhouette $\partial\Phi^{-1}(P)$ using $N$ ray queries (with interior Lipschitz constant $L_{\text{int}}$ for the smooth factor $\Phi_L/J_e$ over $W_\omega$):
+\begin{enumerate}
+  \item Every non-adaptive $N$-ray algorithm ($N=m^2$) obeys $\mathrm{RMSE} \ge \frac{1}{16} N^{-3/4}$, matched by an $m\times m$ 2D-stratified grid in $W_\omega$ (\DRGen{}) at $\Theta(N^{-3/4})$ (including smooth interior variation $O(L_{\text{int}}N^{-1}) = o(N^{-3/4})$).
+  \item Every adaptive $N$-ray algorithm obeys $\mathrm{RMSE} \ge \frac{1}{16} N^{-3/2}$; an $R$-round geometric boundary-refinement cascade reduces boundary-stratum RMSE at $\Theta(N^{-\frac{3}{2}(1 - 2^{-R})})$: $R=1$ gives $\Theta(N^{-3/4})$, $R=2$ (\DRAdapt{}) gives $\Theta(N^{-9/8})$, and $R\to\infty$ approaches $N^{-3/2}$. Smooth non-constant integrands ($L_{\text{int}}>0$) add an $O(L_{\text{int}}N^{-1})$ coarse-interior term that is negligible over practical budgets $N \ll (B/L_{\text{int}})^8$ while asymptotically dominating $N^{-9/8}$ as $N\to\infty$.
+  \item By contrast, any 2D photon density estimator with kernel radius $r>0$ obeys $\mathrm{RMSE}_{\text{SPPM}} = \Omega(N^{-1/3})$ on smooth caustics and $\Omega(N^{-1/6})$ on fold cliffs.
+\end{enumerate}
+\end{theorem}
+\begin{proof}[Proof sketch]
+(1)--(2) \emph{Lower bounds:} For non-adaptive queries, partition $[0,1]^2$ into $m$ horizontal strips of height $1/m$, each subdivided into $2m$ cells of width $w = 1/(2m)$ ($2N$ cells total). By pigeonhole, some strip has $\ge m$ unqueried cells; placing independent $\pm 1$ Lipschitz-1 triangular hats of peak $\pm w/2$ and area $a = w^2/4 = \frac{1}{16N}$ forces $\mathrm{RMSE} \ge \sqrt{m}\,a = \frac{1}{16}N^{-3/4}$ (and $\frac{1}{4}N^{-3/4}$ when $a = w^2$). For adaptive queries along a known 1D curve, $2N$ segments of width $w = 1/(2N)$ leave $\ge N$ unqueried segments, so Lipschitz-1 hats of area $a = w^2/4 = \frac{1}{16N^2}$ force $\mathrm{RMSE} \ge \sqrt{N}\,a = \frac{1}{16}N^{-3/2}$. \emph{Upper bound:} Refining only the $O(h_r^{-1})$ boundary cells with $\Theta(N)$ rays per round gives $h_{r+1} = \sqrt{h_r / N}$, hence $h_R = N^{-(1-2^{-R})}$ and boundary $\mathrm{RMSE} = \Theta(h_R^{3/2}) = \Theta(N^{-\frac{3}{2}(1-2^{-R})})$.
+(3) Balancing squared kernel bias ($c_b r^4$ on smooth sheets; $c_b r$ from $\Theta(\sqrt{r})$ kernel-leakage bias across $s^{-1/2}$ fold cliffs) against photon-count variance ($c_v / (N r^2)$) for constants $c_b, c_v > 0$ via weighted AM-GM yields $\Omega(N^{-1/3})$ and $\Omega(N^{-1/6})$ directly.
+\end{proof}
+
+% =============================================================================
+\section{Algorithm and Four-Tier GPU Architecture}
+\label{sec:algo}
+% =============================================================================
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig_kernel_pipeline.pdf}
+  \caption{Core kernel mechanics in Section~\ref{sec:algo}. \textbf{(a)} Pass~1 probes $\pm\varepsilon_{\text{LS}}$ along collapsing vector $\mathbf{v}_2$ to snap onto fold vertex $\mathbf{d}_f$. \textbf{(b)} \DRGen{} ($R=1$) stratifies flat box $[0,1]^2$, isolating $O(\sqrt{N})$ yellow boundary strata ($\Theta(N^{-3/4})$). \textbf{(c)} \DRAdapt{} ($R=2$) uses an $M=8$ pilot (radiance discarded) and $3\times 3$ dilation to refine only the coral-red 1D ring \texttt{bndMask} with fresh $k_{\text{sub}}\times k_{\text{sub}}$ samples ($\Theta(N^{-9/8})$).}
+  \label{fig:pipeline}
+\end{figure*}
+
+All four DRiPPI operating tiers share the same compact register-resident HLSL core (\texttt{drippi\_core.hlsli}, Appendix~\ref{app:core}) and require zero screen-space splat buffers or atomics.
+
+\subsection{Core Unfolding Pipeline}
+
+After building the primary eye patch, the per-pixel tiers (\DRGen{} and \DRAdapt{}) execute three compute passes: fold discovery (Pass~1), dilation (Pass~2), and integration (Pass~3); the tile-amortized tiers (\DRFast{} and \DRUF{}) replace per-pixel discovery and dilation with Tile Pass~1 (Build), Tile Pass~2 (Classify), and Pass~3 (Shading).
+
+\paragraph{Eye-Side Patch and Analytical Inverse}
+An initial pass traces the pixel center $\mathbf{p}_c$ and four corners of $P$ through $S_{\text{eye}}$ using analytical Igehy ray differentials~\cite{igehy1999tracing}, recording the floor center $\mathbf{p}_0 = \Psi_{\text{eye}}(\mathbf{p}_c)$, padded AABB, frozen center inverse Jacobian $\mathbf{J}_{\text{eye}}^{-1} = D\Psi_{\text{eye}}(\mathbf{p}_c)^{-1}$, floor width $\Delta$, and a diffeomorphism flag set if and only if all four corners hit the receiver with the same sign of $\det D\Psi_{\text{eye}}$. Opposite corner signs or mirror/floor silhouette misses indicate a non-diffeomorphic eye patch; on those rare pixels ($<0.2\%$ across our five scenes), DRiPPI disables forward unfolding and falls back to unbiased backward sampling. This fallback is mathematically benign on eye-side folds ($J_e = 0$): pixel-space backward integration $\int_P (\Phi_L / J_\Phi)\,\mathrm{d}\mathbf{p}$ contains no $1/J_e$ factor, so only a codimension-2 coincidence where both eye and light folds overlap simultaneously ($J_e = J_\Phi = 0$) challenges both charts. On diffeomorphic patches, \texttt{drippi\_invert\_eye\_sds} maps any forward floor hit $\mathbf{x}_0$ back to its sub-pixel coordinate $\mathbf{p}\in P$ via up to 6 damped analytical Igehy $2\times 2$ Newton iterations (step clamped to $0.75$~px, without finite-difference rays). A mandatory residual test ($\|\Psi_{\text{eye}}(\mathbf{p})-\mathbf{x}_0\| \le \max(2\times 10^{-3}\Delta, 5\times 10^{-6})$) rejects diverged iterates and returns the exact sub-pixel eye throughput so forward and backward MIS branches evaluate identical integrands.
+
+\paragraph{Double-Root Fold Snapping and Analytical Box}
+To orient $W_\omega$ around a caustic crease, we collapse the 2D light-direction map onto its single singular direction and snap directly onto the parabolic vertex where two incoming rays coalesce (Figure~\ref{fig:pipeline}a). For \DRGen{} and \DRAdapt{}, a lightweight $8\times 8$ tile-seed prepass (shared identically with \SpecPoly{} and disabled via a scene-level mesh-smoothness flag on coarse $C^0$ meshes) lets smooth interior pixels skip fold detection without tracing extra rays. On pixels inside non-smooth tiles, Pass~1 locates up to $K \le 2$ distinct local folds from backward seeds that either converge with an ill-conditioned Jacobian ($\sigma_2/\sigma_1 \le 0.50$) or fail to converge within $12\Delta$ of $\mathbf{p}_0$ (capturing dark-side fold-straddling pixels whose Newton trajectories pull up against the fold ridge). For each candidate, we compute the $2\times 2$ SVD $(\sigma_1, \sigma_2, \mathbf{v}_1, \mathbf{v}_2, \mathbf{u}_1, \mathbf{u}_2)$ of $D\Phi$ in tangent basis $(\mathbf{t}_1, \mathbf{t}_2) \perp \boldsymbol{\omega}$ and run a 2-step 1D Lyapunov-Schmidt quadratic snap along collapsing direction $\mathbf{d}_{v2} = v_{2,x}\mathbf{t}_1 + v_{2,y}\mathbf{t}_2$: evaluating symmetric probes $\pm\varepsilon_{\text{LS}}\mathbf{d}_{v2}$ ($\varepsilon_{\text{LS}} = 3.5\times 10^{-3}$~rad) projected onto $\mathbf{u}_2$ gives $s' = (s_+ - s_-)/(2\varepsilon_{\text{LS}})$ and pre-snap curvature $\kappa = (s_+ - 2s_c + s_-)/\varepsilon_{\text{LS}}^2$ around center projection $s_c$, snapping onto the double-root vertex via $a_{\text{fold}} = \operatorname{clamp}(-s'/\kappa, -0.06, 0.06)$. An optional tangential slide along $\mathbf{e}_1$ centers $\mathbf{d}_f$ (floor hit $\mathbf{h}_f$) over $\mathbf{p}_0$.
+
+Because a curved caustic bends tangentially as light directions move off the fold ridge, the pixel's pre-image curves into a thin parabola in direction space. After confirming a fold ($\sigma_2 \le 0.14\,\sigma_1$), two final probes at $\mathbf{d}_f \pm \varepsilon_{\text{LS}}\mathbf{e}_2$ projected onto $\mathbf{u}_1$ measure this tangential second derivative $t''(0) = (t_+ - 2t_0 + t_-)/\varepsilon_{\text{LS}}^2$ (and analogously fold-normal curvature $\kappa_2$ along $\mathbf{u}_2$). Because $D\Phi(\mathbf{d}_f)(\gamma a_2^2 \mathbf{e}_1) = +\sigma_1\gamma a_2^2\mathbf{u}_1$, setting $\gamma = \operatorname{clamp}(-\frac{1}{2}t''(0)/\sigma_1, -10, 10)$ cancels the quadratic tangential drift $\frac{1}{2}t''(0)a_2^2$ along the curved pre-image. Pass~1 then constructs \texttt{DrippiBox15} analytically from Eq.~\eqref{eq:universal_width} with padding factor $\rho$ (Table~\ref{tab:params}) without extra probe rays:
+\begin{equation}
+\begin{aligned}
+  h_1 &= \operatorname{clamp}_{[10^{-4},\,0.10]}\!\left(\frac{\rho\Delta}{\sigma_1}\right), \\
+  h_2 &= \operatorname{clamp}_{[10^{-4},\,0.10]}\!\left(r^*(\sigma_2, \kappa_2, \rho\Delta)\right),
+\end{aligned}
+  \label{eq:box_halfwidths}
+\end{equation}
+centered at $a_{1,c} = \operatorname{clamp}_{[-0.08,\,0.08]}((\mathbf{p}_0 - \mathbf{h}_f)\cdot\mathbf{u}_1 / \sigma_1)$ (clamped to $\pm 0.14$ in \DRFast{}, Table~\ref{tab:params}). Candidate folds are deduplicated by chord distance ($<0.015$~rad) or box containment, retaining the two closest folds per pixel.
+
+Denoting the signed normal distance from pixel center to fold hit by $s_0 = (\mathbf{p}_0 - \mathbf{h}_f)\cdot\mathbf{u}_2$ and normalized distance by $\tilde{s}_0 = |s_0|/\Delta$, Pass~1 activates pixels within $\tilde{s}_0 \le 0.85$ (accepting a second crossing fold within $1.50$~px). A race-free ping-pong dilation pass (Pass~2) propagates nearby folds to adjacent pixels within $\tilde{s}_0 \le 1.15$ or across neighbor root-count jumps, expanding inherited boxes by $1.45\times$. In Pass~3, active fold pixels always execute full unfolded sampling, with an outer-halo safeguard raising $N_2$ to $\max(N_2, \lceil N_{\text{spp}}/2\rceil)$ (where $N_{\text{spp}}$ is the smooth backward budget) whenever $\tilde{s}_0 > 0.736$ (where the $[0.50, 0.85]$ cubic smoothstep halo weight \texttt{drippi\_atlas\_blend} in Listing~\ref{lst:core} drops below $0.25$) to protect overlapping smooth background sheets.
+
+\subsection{The Four Operating Tiers}
+
+The four DRiPPI tiers trade discovery and shading overhead against asymptotic convergence while sharing the same core unfolding math. \DRGen{} and \DRAdapt{} target unbiased offline and reference rendering, whereas \DRFast{} and \DRUF{} amortize discovery across $8\times 8$ screen tiles for interactive frame rates.
+
+\paragraph{Tier 1: \DRGen{} ($R=1$, Unbiased)}
+Active fold pixels draw an $m\times m$ 2D-stratified jittered grid inside each active \texttt{DrippiBox15} ($K \le 2$, Eq.~\eqref{eq:parabolic_map}, Figure~\ref{fig:pipeline}b), trace each direction forward, invert through $\Psi_{\text{eye}}^{-1}$, and accumulate Eqs.~\eqref{eq:cleared_mis}--\eqref{eq:full_est} with forward density sum $\sum_{k=1}^K m^2 p_{1,k}(\boldsymbol{\omega})$ alongside $N_2$ stratified defensive backward samples.
+
+\begin{table*}[t]
+\centering
+\caption{Separation between exact derived formulas (Section~\ref{sec:theory}) and empirically calibrated GPU heuristics (Section~\ref{sec:algo}).}
+\label{tab:params}
+\footnotesize
+\setlength{\tabcolsep}{4.0pt}
+\renewcommand{\arraystretch}{0.96}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lll@{}}
+\toprule
+Quantity & Value / Formula & Theoretical Basis or Engineering Role \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Theoretically derived (exact in real arithmetic)}} \\
+Solid-angle Jacobian \& PDF & $\|\mathbf{r}\|^{-3}$,\;\; $p_1(\boldsymbol{\omega}) = (A_{\text{box}}\cos^3\theta_c)^{-1}$ & Theorem~\ref{thm:mis_jacobian}: unit-Jacobian shear + central projection \\
+MIS exponent & $\beta = 1$ (cleared-$J_e$ Balance MIS, Eq.~\eqref{eq:cleared_mis}) & Theorem~\ref{thm:mis_jacobian}: unique Cauchy-Schwarz second-moment optimum \\
+Universal half-width & $r^*(\sigma_2, \kappa_2, \Delta) = 2\Delta / (\sigma_2 + \sqrt{\sigma_2^2 + 2\kappa_2\Delta})$ & Eq.~\eqref{eq:universal_width}: positive Citardauq root of quadratic fold \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Empirically calibrated GPU heuristics (do not affect unbiasedness of \textsf{General}, \textsf{Adaptive}, or \textsf{Fast})}} \\
+$8\times 8$ smooth-tile gate & $\sigma_2/\sigma_1 > 0.28$ ($3\times 3$ nbr $> 0.20$), drift $< 0.14$~rad & Shared by DRiPPI \& \SpecPoly{}; disabled on $C^0$ meshes \\
+Taylor fallback guard & $\sigma_2/\sigma_1 < 0.06$ or miss / duplicate root & Triggers cold multi-seed fallback if \texttt{isSmooth} Taylor fails \\
+Double-root snap screens & Seed $\sigma_2/\sigma_1 \le 0.50$ ($0.45$ \textsf{Fast}); post-snap $\le 0.14$ & Separates near-fold seeds from smooth interior sheets \\
+Box padding factor $\rho$ & $1.35$ ($1.45$ \textsf{Fast}) fold;\; $1.85$ ($A_3$: $\kappa_2 < 0.10\,\sigma_1$) & Covers pixel diagonal plus curvature margin ($a_{1,c}$ clamp $0.08$/$0.14$) \\
+Activation / halo gate & $\tilde{s}_0 \le 0.85$ (dilated $1.15$); smoothstep $[0.50, 0.85]$ ($<0.25$ at $0.736$) & Safeguards overlapping smooth background sheets via $N_2$ boost \\
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\paragraph{Tier 2: \DRAdapt{} ($R=2$, Unbiased)}
+At moderate-to-high budgets, \DRAdapt{} concentrates fresh samples onto the 1D pixel silhouette $\partial\Phi^{-1}(P)$ using a register-resident 64-bit \texttt{uint2} bitmask per box (Figure~\ref{fig:pipeline}c). The pass runs in three stages: Step~1 traces one jittered pilot ray per coarse cell to mark hits in \texttt{hitMask}, \emph{discarding all pilot radiance} so the mask stays statistically independent of Step~3; Step~2 promotes any cell whose $3\times 3$ neighborhood contains a hit and either a miss or the box edge into \texttt{bndMask}; and Step~3 draws fresh stratified samples at $k_{\text{sub}}\times k_{\text{sub}}$ inside \texttt{bndMask} cells and $1\times 1$ elsewhere. Given target forward budget $N_{\text{fwd}}$, the shader picks $M=4$ for $N_{\text{fwd}} \le 80$ and $M=8$ otherwise, rounding $\sqrt{N_{\text{fwd}}/8}$ (for $M=4$) or $\sqrt{N_{\text{fwd}}/24}$ (for $M=8$) into $k_{\text{sub}} \in \{2,3,4\}$. With per-cell count $N_{\text{eff}}(c) = k_{\text{sub}}^2$ on \texttt{bndMask} and $1$ elsewhere, each cell's exact Balance MIS density is $M^2 N_{\text{eff}}(c(\boldsymbol{\omega})) p_1(\boldsymbol{\omega})$. Retaining a $1\times 1$ floor across every cell prevents $1/J_\Phi$ fireflies even if a coarse pilot misses a narrow sliver while preserving exact unbiasedness (Appendix~\ref{app:lean}).
+
+\paragraph{Tier 3: \DRFast{} (Real-Time Unbiased)}
+Because per-pixel seed discovery and fold snapping dominate runtime on smooth scenes, \DRFast{} amortizes discovery $64\times$ across $8\times 8$ screen tiles in three passes. Tile Pass~1 (\emph{Build}, $1/64$ resolution) runs multi-seed root discovery and 1D double-root snapping once per tile center, storing up to 8 roots, inverse Jacobians, up to 2 tile fold records, and exact tile-center smooth irradiance. Tile Pass~2 (\emph{Classify}) flags \texttt{isSmooth} only under strict smoothness and neighbor-consistency margins (Table~\ref{tab:params}), remaining unset on coarse $C^0$ meshes.
+
+Pass~3 (\emph{Shading}) warm-starts smooth pixels from the tile-center root using a first-order Taylor predictor $\boldsymbol{\omega}_{\text{pred}} = \boldsymbol{\omega}_0 + D\Phi(\boldsymbol{\omega}_0)^{-1}\Delta\mathbf{x}$. Across a tile of span $\Delta_{\text{tile}}$ with tile-scale folding number $\mathcal{F}_{\text{tile}} = \sqrt{\kappa_2 \Delta_{\text{tile}}}/\sigma_2$, this predictor leaves initial residual $e_0 \le \frac{1}{2}\mathcal{F}_{\text{tile}}^2 \Delta_{\text{tile}}$, contracting to $\frac{1}{8}\mathcal{F}_{\text{tile}}^6 \Delta_{\text{tile}}$ in one Newton step and $\frac{1}{128}\mathcal{F}_{\text{tile}}^{14}\Delta_{\text{tile}}$ in two (capped at 6 steps, falling back to cold multi-seed discovery on any miss, duplicate, or $\sigma_2/\sigma_1 < 0.06$). Fold-straddling pixels ($\tilde{s}_0 \le 1.35$, tangential offset $\le 10$~px) unpack the shared tile fold record into a per-pixel \texttt{DrippiBox15} in scalar ALU instructions and run unbiased unfolded MIS ($N_1=16, N_2=1$ by default).
+
+\paragraph{Tier 4: \DRUF{} (Low-Bias Real-Time)}
+To separate smooth-interior speedups from fold-unfolding variance reduction, this tier adds two Pass-3 shortcuts on top of \DRFast{} while preserving full Pass-3 unfolded rays on fold pixels: (i)~pixels in an \texttt{isSmooth} tile skip per-pixel Newton tracing and bilinearly interpolate the four nearest $8\times 8$ tile-center caustic irradiances, multiplying by full-resolution per-pixel eye throughput and floor albedo so textures and Fresnel remain sharp; and (ii)~non-smooth pixels, including the defensive backward pass on fold pixels, warm-start from the deduplicated $3\times 3$ tile-union root set ($5\times 10^{-4}$~rad merge threshold preserving twin roots) without cold $G\times G$ multi-seed fallback ($G=8$). On coarse $C^0$ meshes, both shortcuts are disabled and \DRUF{} executes \DRFast{} identically.
+
+\paragraph{Negative Ablation: \DRInst{} (0-Ray Pass-3 Quadrature)}
+To test whether Pass-3 unfolded rays can also be removed on fold tiles, we built \DRInst{}, replacing Pass-3 sampling with closed-form analytical quadrature of linearized radiance $\int_{s_{\text{lo}}}^{s_{\text{hi}}} (c_0 + c_1 s)s^{-1/2}\,\mathrm{d}s = [2c_0 s^{1/2} + \frac{2}{3}c_1 s^{3/2}]_{s_{\text{lo}}}^{s_{\text{hi}}}$ over rotated pixel trapezoid bounds $[s_{\text{lo}}, s_{\text{hi}}]$. Section~\ref{sec:ablation} demonstrates why this ablation fails visually and quantitatively, confirming \DRUF{} as the real-time Pareto knee.
+
+\subsection{Derived Quantities vs.\ Empirically Calibrated Parameters}
+
+To avoid conflating mathematical derivations with implementation tuning, Table~\ref{tab:params} separates the exact derived formulas in Section~\ref{sec:theory} from the empirically calibrated GPU thresholds used in our Vulkan shaders. None of the calibrated thresholds affect theoretical unbiasedness of \DRGen{}, \DRAdapt{}, or \DRFast{} (because Balance MIS remains unbiased for any valid box size or activation gate); they govern only how conservatively smooth tiles avoid unfolding overhead and how tightly boxes fit the pre-image crescent.
+
+% =============================================================================
+\section{Formal Verification and Scope Boundaries}
+\label{sec:lean}
+% =============================================================================
+
+We formalized the mathematical foundations of DRiPPI in Lean~4 using Mathlib across 16 modules totaling \textbf{108 theorems and supporting lemmas} without unproven assumptions (\texttt{sorry}) or custom axioms. Appendix~\ref{app:lean} lists each module and maps the main results in this paper to their Lean~4 identifiers.
+
+The Lean library comprises two distinct layers. The first provides full analytic, measure-theoretic, and combinatorial proofs in exact real and extended-real arithmetic, covering all singularity obstructions, \texttt{ENNReal} MIS unbiasedness, solid-angle Jacobian and tail bounds, minimax lower-bound cores, SPPM AM-GM floors, and exact slab quadrature (mapped individually in Appendix~\ref{app:lean}, Table~\ref{tab:lean}); its Rademacher identity is parameterized by cell-bump area $a$, instantiated at full-cell bump area $a=w^2$ (giving $\frac{1}{4}$) and directly yielding $\frac{1}{16}$ for Lipschitz-1 hats ($a=w^2/4$). The second layer formalizes algebraic scaling recurrences (parallel work-depth bounds~\cite{brent1974parallel}, multi-fold allocation ratios, and \DRFast{}'s $\mathcal{F}_{\text{tile}}$-contraction recurrences) conditional on explicit stratum-variance or local $C^2$ hypotheses; Lean does not verify 3D BVH ray-triangle traversal end-to-end.
+
+Five concrete boundaries separate exact real-arithmetic proofs from FP32 Vulkan execution:
+\begin{enumerate}
+  \item The 4-corner signed-Jacobian test catches standard eye folds but not pathological sub-pixel double-folds, and \texttt{drippi\_invert\_eye\_sds} relies on 6-step FP32 Newton with residual rejection instead of an exact oracle $\Psi_{\text{eye}}^{-1}$.
+  \item The defensive backward pass uses finite multi-start Newton (up to 8 roots), not exhaustive algebraic root isolation.
+  \item The 64-bit \texttt{uint2} mask caps $M \in \{4,8\}$ and $k_{\text{sub}} \in \{2,3,4\}$, targeting the $\Theta(N^{-9/8})$ boundary regime at practical budgets instead of $N\to\infty$ at fixed $M$.
+  \item The GPU uses a binary proximity/dilation gate and an outer-halo $N_2$ boost for $\tilde{s}_0 > 0.736$ rather than infinite-support continuous blending.
+  \item FP32 stopping tolerances introduce small finite-precision residuals measured directly via 32-seed GPU $z$-tests (Section~\ref{sec:ztest}).
+\end{enumerate}
+
+% =============================================================================
+\section{Experimental Evaluation}
+\label{sec:eval}
+% =============================================================================
+
+\subsection{Testbed, Scenes, Baselines, and Equal-Time Protocol}
+
+All experiments ran on a standalone headless C++20 and Vulkan~1.3 (\texttt{VK\_KHR\_ray\_query}) renderer on an NVIDIA GeForce RTX~4090 (driver \texttt{621.01}; pre-run $210$~MHz, $38.6^\circ$C, $31.7$~W idle, transient 30\% desktop utilization spike; post-run $2745$~MHz, $44.9^\circ$C, $154.9$~W, 8\% utilization; preceded by a $\mathord{\sim}15$~ms GPU warmup to stabilize boost clocks). Every benchmark renders at $768\times 768$ over six counterbalanced ABBA/BAAB repetitions (including the \DRInst{} ablation in the same session) reporting hardware Vulkan timestamp medians and 95\% confidence intervals of \emph{total GPU time} (primary G-buffer plus integrator pass). Diagnostic counters recorded zero \texttt{NaN}s, zero \texttt{Inf}s, and zero SPPM hash overflows across all runs.
+
+\paragraph{Equal-Time Protocol and Testbed Scope}
+Comparing integrators at equal ``sample counts'' is misleading because one SPPM photon trace, one multi-start backward Newton solve, and one forward ray inside $W_\omega$ carry vastly different GPU costs. Throughout our evaluation, we anchor comparisons to real measured total GPU time: Table~\ref{tab:main} matches methods at interactive and reference time budgets, while Section~\ref{sec:conv} sweeps each method's primary budget parameter across a wide range and plots every measured operating point $(\text{GPU ms},\, \text{HDR RMSE})$. Hardware BVHs accelerate all specular ray-triangle intersections for point-light, ideal delta specular chains. Our testbed uses analytic planar receivers ($y=0$) without post-specular visibility shadow rays (Section~\ref{sec:limit} details the generalization to curved, occluded 3D receivers) and scene-parameterized angular bounds for backward seed grids. Non-unfolding baselines (\textsf{SMS}, \textsf{SPPM}, \textsf{Global LT}) execute a lightweight 1-ray primary G-buffer ($0.11$--$0.12$~ms), whereas DRiPPI and \SpecPoly{} run the 5-ray \texttt{EyePatch} G-buffer ($0.09$--$0.13$~ms; both are dispatch-bound near $0.1$~ms).
+
+\paragraph{Five 3D Scenes}
+(1)~\textbf{Sunlit Mosaic Pool (1-b.\ SDS):} 1-bounce refractive multi-harmonic water waves (IOR~$1.333$, Beer-Lambert turquoise absorption) over mosaic floor tiles viewed through water ($4.29$B-ray reference, max $L = 30.77$, floor $0.0221$ RMSE / $36.82$~dB split-pair PSNR).
+(2)~\textbf{Curved-Mirror Golden Ring ($A_2$+$A_3$ SDS):} polished gold ring ($A_2$ fold and $A_3$ cusp) viewed in a curved chrome mirror ($2.15$B-ray reference, max $L = 4.86$, floor $0.00097$ RMSE / $45.82$~dB).
+(3)~\textbf{Refractive Crystal (2-b.\ SDS):} 2-bounce solid triaxial refractive crystal (IOR~$1.46$, strong TIR boundaries, $2\times 2$ end-to-end Igehy differentials over incoming light direction $\boldsymbol{\omega}$) viewed in a curved chrome mirror ($2.15$B-ray reference, max $L = 35.62$, floor $0.00228$ RMSE / $54.32$~dB against a 1024-iteration split).
+(4)~\textbf{36-Facet $C^0$ Crystal:} adversarial coarse watertight crystal (36 latitude quad facets plus 18 polar-cap triangles, 90 triangles total) with discontinuous Phong normal derivatives across triangle creases ($2.15$B-ray reference, max $L = 9.35$, floor $0.00205$ RMSE / $50.01$~dB against a 1024-iteration split).
+(5)~\textbf{Direct-View Pool (Wide SD):} the same water waves viewed directly from below the surface without an eye-side refractor ($4.29$B-ray reference, max $L = 54.15$, floor $0.0194$ RMSE / $32.98$~dB against a 1024-iteration split), included as a control where forward light tracing is expected to win. Note that split-pair PSNR measures the difference between two independent half- or quarter-budget forward references, carrying $4\times$--$8\times$ ($6$--$9$~dB) more variance than the merged 4096-iteration reference's own dark-tile noise ceiling ($\mathord{\sim}40$--$43$~dB), which explains why smooth backward solvers can exceed the split-pair PSNR number in Table~\ref{tab:main}.
+
+\paragraph{Four Baselines (Appendix~\ref{app:baselines})}
+We compare all four DRiPPI tiers against four shared-engine baselines. \textbf{\SpecPoly{}} is a $P_b=1$ multi-root backward baseline using $8\times 8$ tile-assisted Taylor warm-starting (disabled on 36-Facet $C^0$ Crystal), residual-guarded backtracking Newton ($\text{tol}=2\times 10^{-6}$~m with 2-step FP32 near-fold polishing), differential-free eye rays, and Cranley-Patterson shifted 2D R2/stratified sub-pixel sampling. On smooth scenes, this tile-assisted Newton proxy is an optimistic equal-time stand-in for full algebraic subdivision~\cite{fan2024specular,fan2025bernstein}, matching their $P_b=1$ fold variance at lower per-sample cost; on coarse 36-Facet $C^0$ Crystal, exact algebraic solvers would cure the $-2.5\%$ crease flux loss of both \SpecPoly{} and DRiPPI's defensive branch without removing $1/J_\Phi$ fold fireflies. \textbf{SMS}~\cite{zeltner2020specular} implements vanilla geometric SMS in the shared 2D light-direction solver with 16-iteration backtracking Newton, near-fold polishing, and a 128-trial Bernoulli cap. \textbf{World-Space SPPM}~\cite{hachisuka2009stochastic,knaus2011progressive} implements Knaus \& Zwicker global-radius GPU hash-grid SPPM using 262,144 2D-stratified tight-cone photons/iteration without global counter atomics, differential-free rays, progressive radius $r_k = r_0(k+1)^{-1/6}$ ($\alpha=2/3$), Epanechnikov kernels, $2^{20}$ hash buckets, and 32-iteration batched command buffers with uncapped secant equal-time matching. Finally, \textbf{Global LT} (\textsf{BDPT $t=1$})~\cite{lafortune1993bidirectional,veach1997robust} provides an unbiased forward-tracing control.
+
+For SPPM, the initial gather radius $r_0$ was \emph{oracle-tuned per scene} over eight candidate radii in $[2, 20]$~mm against the reference at equal time ($r_0^* = 11, 3, 2, 3, 6$~mm across the five scenes), giving SPPM an advantage unavailable in blind rendering, whereas all four DRiPPI tiers run with fixed global defaults and no per-scene tuning. Both Table~\ref{tab:main} (plus Figure~\ref{fig:conv_gpu}) and our 32-seed unbiasedness $z$-test (Table~\ref{tab:ztest}) construct the top-10\% fold ROI mask from an independent-seed forward reference (seed~8888) to eliminate winner's-curse selection bias throughout.
+
+\TableMain
+
+% =============================================================================
+% FIGURE 8: 5-SCENE x 7-METHOD GALLERY (HORIZONTAL UPRIGHT SCENE LABELS)
+% =============================================================================
+\begin{figure*}[t]
+  \centering
+  \setlength{\tabcolsep}{1.2pt}
+  \renewcommand{\arraystretch}{1.04}
+  \scriptsize
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}m{0.086\textwidth}ccccccc@{}}
+    & \textbf{Reference} & \textbf{\textsf{UltraFast}} & \textbf{\textsf{Fast}} & \textbf{\textsf{General}} & \textbf{\textsf{Adaptive}} & \textbf{\SpecPoly{}} & \textbf{SPPM} \\[3pt]
+    \textbf{Sunlit Pool}\newline{\fontsize{6.2}{7.2}\selectfont(1-b.\ SDS)} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.126\textwidth]{figures/tiles/gal_pool_sds_ref.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.126\textwidth]{figures/tiles/gal_pool_sds_drippi_ultrafast.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.126\textwidth]{figures/tiles/gal_pool_sds_drippi_fast.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.126\textwidth]{figures/tiles/gal_pool_sds_drippi_gen.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.126\textwidth]{figures/tiles/gal_pool_sds_drippi_adapt.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.126\textwidth]{figures/tiles/gal_pool_sds_specpoly.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.126\textwidth]{figures/tiles/gal_pool_sds_sppm.png}} \\[2.5pt]
+    \textbf{Golden Ring}\newline{\fontsize{6.2}{7.2}\selectfont($A_2$+$A_3$ SDS)} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.126\textwidth]{figures/tiles/gal_ring_sds_ref.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.126\textwidth]{figures/tiles/gal_ring_sds_drippi_ultrafast.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.126\textwidth]{figures/tiles/gal_ring_sds_drippi_fast.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.126\textwidth]{figures/tiles/gal_ring_sds_drippi_gen.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.126\textwidth]{figures/tiles/gal_ring_sds_drippi_adapt.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.126\textwidth]{figures/tiles/gal_ring_sds_specpoly.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.126\textwidth]{figures/tiles/gal_ring_sds_sppm.png}} \\[2.5pt]
+    \textbf{Refr.\ Crystal}\newline{\fontsize{6.2}{7.2}\selectfont(2-b.\ SDS)} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.126\textwidth]{figures/tiles/gal_crystal_sds_ref.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.126\textwidth]{figures/tiles/gal_crystal_sds_drippi_ultrafast.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.126\textwidth]{figures/tiles/gal_crystal_sds_drippi_fast.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.126\textwidth]{figures/tiles/gal_crystal_sds_drippi_gen.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.126\textwidth]{figures/tiles/gal_crystal_sds_drippi_adapt.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.126\textwidth]{figures/tiles/gal_crystal_sds_specpoly.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.126\textwidth]{figures/tiles/gal_crystal_sds_sppm.png}} \\[2.5pt]
+    \textbf{36-Facet $C^0$}\newline{\fontsize{6.2}{7.2}\selectfont(Crystal)} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.126\textwidth]{figures/tiles/gal_crystal_c0_ref.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.126\textwidth]{figures/tiles/gal_crystal_c0_drippi_ultrafast.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.126\textwidth]{figures/tiles/gal_crystal_c0_drippi_fast.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.126\textwidth]{figures/tiles/gal_crystal_c0_drippi_gen.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.126\textwidth]{figures/tiles/gal_crystal_c0_drippi_adapt.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.126\textwidth]{figures/tiles/gal_crystal_c0_specpoly.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.126\textwidth]{figures/tiles/gal_crystal_c0_sppm.png}} \\[2.5pt]
+    \textbf{Direct Pool}\newline{\fontsize{6.2}{7.2}\selectfont(Wide SD)} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.126\textwidth]{figures/tiles/gal_pool_sd_ref.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.126\textwidth]{figures/tiles/gal_pool_sd_drippi_ultrafast.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.126\textwidth]{figures/tiles/gal_pool_sd_drippi_fast.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.126\textwidth]{figures/tiles/gal_pool_sd_drippi_gen.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.126\textwidth]{figures/tiles/gal_pool_sd_drippi_adapt.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.126\textwidth]{figures/tiles/gal_pool_sd_specpoly.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.126\textwidth]{figures/tiles/gal_pool_sd_sppm.png}}
+  \end{tabular}
+  \caption{Five-scene $\times$ seven-method visual comparison at $768\times 768$ on an RTX~4090 (quantitative metrics in Table~\ref{tab:main}). DRiPPI eliminates \SpecPoly{}'s fold fireflies across all scenes and avoids oracle-$r_0$ SPPM's tile-grain shot noise on 1-bounce scenes, while tight-cone SPPM excels on the zoomed-in 2-bounce crystals.}
+  \label{fig:gallery}
+\end{figure*}
+
+\subsection{Five-Scene Head-to-Head Evaluation}
+
+Table~\ref{tab:main} and Figure~\ref{fig:gallery} summarize the five-scene evaluation. At matched budgets, \DRGen{} and \DRAdapt{} consistently outperform \SpecPoly{} and SMS in linear HDR RMSE while eliminating unbounded fold fireflies; against oracle-$r_0$ SPPM, the comparison highlights a clear physical and perceptual trade-off across 1-bounce and 2-bounce regimes.
+
+\paragraph{SPPM's Radius Trade-Off vs.\ Untuned DRiPPI}
+On 1-bounce scenes, SPPM faces a direct trade-off between fold blur and dark-tile shot noise. This metric split reflects distinct image regions: linear HDR RMSE is dominated by the top $\mathord{\sim}1\%$ brightest caustic crests, whereas ACES tone-mapped sRGB PSNR compresses rare linear HDR fireflies ($L \gg 10 \to 1$) and therefore primarily separates SPPM's dark-tile shot noise from backward methods (slightly favoring \SpecPoly{}'s higher smooth-pixel SPP by $0.2$--$0.8$~dB while linear HDR RMSE and Max $L$ expose fold fireflies). In our $r_0$ calibration sweep on Golden Ring, shrinking $r_0$ to the HDR-RMSE optimum $r_0^*=3$~mm ($284$ iterations) achieves $0.0093$ RMSE only by leaving conspicuous tile grain ($34.0$~dB PSNR), whereas widening $r_0$ to $8$~mm lifts PSNR to $38.2$~dB while more than doubling HDR RMSE to $0.0209$. Sunlit Pool shows the same trade-off: $r_0^*=11$~mm ($151$ iterations) minimizes RMSE at $0.1004$ ($31.0$~dB), whereas $r_0=20$~mm reaches $35.3$~dB only by inflating RMSE to $0.1368$. Without per-scene tuning, \DRAdapt{} avoids this trade-off altogether, pairing $0.0104$ RMSE with $45.01$~dB on Golden Ring and $0.1315$ RMSE (\DRGen{} $0.1185$) with $38.39$~dB on Sunlit Pool (Figure~\ref{fig:teaser}).
+
+On \textbf{Sunlit Pool (1-b.\ SDS)}, Global LT misses 100\% of SDS caustics ($-75.87\%$ flux), while backward baselines suffer severe fold fireflies (\SpecPoly{} reaches peak $L=105.0$ and SMS $169.1$ vs.\ reference $30.77$). At $\approx 15$~ms, \DRGen{} cuts HDR RMSE by $1.4\times$ over \SpecPoly{} and $1.9\times$ over SMS with $-0.03\%$ flux error; \DRAdapt{} ($N_{\text{fwd}}=64$) slightly trails \DRGen{} at this low budget because its $4\times 4$ pilot grid is coarser than \DRGen{}'s $5\times 5$ grid until $M=8$ engages at higher budgets (Section~\ref{sec:conv}). Tuned SPPM attains the lowest single-frame HDR RMSE ($0.1005$) by clipping peaks to $19.5$, at the cost of $-7.4$~dB lower sRGB PSNR and persistent fold bias ($z=-24.8$, Table~\ref{tab:ztest}). In the real-time regime, \DRUF{} ($2.68$~ms, 373~FPS) and unbiased \DRFast{} ($5.81$~ms) run $4.7\times$ and $2.1\times$ faster than SPPM with $+5.7$ and $+5.4$~dB higher PSNR.
+
+On \textbf{Golden Ring ($A_2$+$A_3$ SDS)}, the pointed cardioid cusp widens the backward-solver gap: \SpecPoly{} spikes to $L=29.3$ and SMS to $65.0$ against the $4.86$ reference. In less GPU time ($20.79$ vs.\ $28.80$~ms), \DRAdapt{} cuts RMSE by $4.5\times$ over \SpecPoly{} and $10.7\times$ over SMS, matching SPPM ($r_0^*$) within $13\%$ in single-frame HDR RMSE while gaining $+11.0$~dB in sRGB PSNR. Real-time \DRUF{} ($3.66$~ms, 273~FPS) and \DRFast{} ($7.30$~ms) run $7.8\times$ and $3.9\times$ faster than SPPM with $+6.4$ and $+6.2$~dB higher PSNR.
+
+On \textbf{Refractive Crystal (2-b.\ SDS)} and the adversarial \textbf{36-Facet $C^0$ Crystal}, the trade-off reverses. Because the narrow $16^\circ$ mirror view frames the entire 2-bounce caustic tightly, tight-cone SPPM ($r_0^*=2$--$3$~mm, $1064$--$1092$ iterations) lands nearly 100\% of photons inside the camera frustum and outperforms all backward methods on both scenes with exact flux conservation ($-0.01\%$ and $0.00\%$). By contrast, 2-bounce continuous backward Newton is expensive ($120$--$181$~ms) and misses $-0.31\%$ to $-0.35\%$ flux on narrow grazing/TIR ribbons of Refractive Crystal ($-0.98\%$ for \DRUF{}, $-0.61\%$ for \SpecPoly{}, and $1,935$ SMS truncations) and $-2.14\%$ to $-2.21\%$ across discontinuous $C^0$ creases ($-2.52\%$ for \SpecPoly{}; $-3.78\%$ and $34,276$ truncations for SMS). Within the unbiased backward class, \DRAdapt{} cuts RMSE by $2.5\times$ over \SpecPoly{} on smooth crystal and $1.4\times$ on $C^0$ crystal, beating SMS by $6.9\times$ and $4.3\times$; even after normalizing for the $179.7$ vs.\ $136.1$~ms integer-SPP runtime difference on $C^0$ crystal, \DRAdapt{} retains lower RMSE while avoiding \SpecPoly{}'s $27.3$ peak fireflies. Meanwhile, \DRUF{} renders smooth 2-bounce crystal interactively in $11.68$~ms---$10.3\times$ faster than offline \DRAdapt{}, though at higher RMSE than Table~\ref{tab:main}'s $182.7$~ms 1092-iteration SPPM run---and disables its smooth-tile shortcuts via the mesh-smoothness flag on $C^0$ crystal to match \DRFast{} bit-for-bit ($39.45$ vs.\ $39.79$~ms, identical $0.0837$ RMSE).
+
+On the wide direct-view control \textbf{Direct Pool (Wide SD)}, Global LT ($14.08$~ms, $0.00\%$ flux) wins in linear HDR RMSE as expected when no eye-side surface obstructs forward connections. \DRAdapt{} stays within $6\%$ of Global LT's HDR RMSE while delivering $+13.3$~dB higher sRGB PSNR ($39.37$ vs.\ $26.08$~dB by avoiding LT's dark-tile shot noise), and beats \SpecPoly{} by $3.0\times$ and tuned SPPM by $2.0\times$ ($+14.8$~dB).
+
+\subsection{Independent-Mask 32-Seed GPU Unbiasedness Test}
+\label{sec:ztest}
+
+\TableZTest
+
+Table~\ref{tab:ztest} evaluates $N=32$ equal-time independent seeds on Sunlit Pool and Golden Ring using an independent-seed fold mask (seed~8888) to remove winner's-curse selection bias. On \textbf{Golden Ring}, all four DRiPPI tiers satisfy $|z|<1$ on both whole-image and fold-band ROIs (\DRAdapt{}: $+0.001\%$, $z=+0.10$; fold $+0.013\%$, $z=+0.74$), reducing 32-seed average RMSE to $0.00214$---$15.0\times$ below \SpecPoly{}, $17.1\times$ below SMS, and $3.5\times$ below tuned SPPM ($0.00750$). Even after tightening the shared Newton solver to $\text{tol}=2\times 10^{-6}$~m with 2-step near-fold polishing, dividing by uncapped $J_\Phi \to 0$ still amplifies residual FP32 stopping errors into $+0.330\%$ whole-image ($+1.078\%$ fold, $z=+3.99$) bias in \SpecPoly{}, while SPPM exhibits persistent $-0.261\%$ fold-peak bias ($z=-40.56$) that cannot average away across seeds.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig_convergence_gpu.pdf}
+  \caption{Equal-time GPU Pareto sweeps on RTX~4090 for \textbf{(a)}~Sunlit Pool SDS and \textbf{(b)}~Golden Ring SDS (total GPU time vs.\ linear HDR RMSE). \SpecPoly{} and SMS spike erratically from $L^2$ failure and oracle-$r_0$ SPPM flattens along its $\Omega(N^{-1/6})$ curve, whereas \DRAdapt{} crosses cleanly below SPPM ($2.0\times$ lower on Pool in less time; $1.8\times$ lower on Ring at $126$ vs.\ $77$~ms, already beating SPPM's $77$~ms floor at $38$~ms).}
+  \label{fig:conv_gpu}
+\end{figure*}
+
+On \textbf{Sunlit Pool}, \DRFast{} satisfies $|z|<1$ whole-image ($-0.008\%$, $z=-0.90$; fold $-0.078\%$, $z=-2.08$). \DRGen{} and \DRAdapt{} show a genuine $-0.015\%$ to $-0.016\%$ whole-image ($-0.103\%$ to $-0.106\%$ fold, $z \approx -5$) FP32 residual from \texttt{drippi\_invert\_eye\_sds} residual/AABB rejections and Newton stopping tolerances on high-curvature refractive waves (Section~\ref{sec:lean}, Scope Boundaries~1 and~5). Although SPPM ($r_0^*$) reports the same $-0.106\%$ signed fold-band mean ($z=-24.75$), its spatial mean masks much larger local kernel blur: negative peak clipping ($30.8 \to 19.5$) partially cancels positive leakage into neighboring pixels inside the 59k-pixel mask, leaving SPPM with $2.7\times$--$2.8\times$ worse 32-seed pixelwise RMSE ($0.08623$ vs.\ $0.03062$ and $0.03217$).
+
+By contrast, \SpecPoly{}'s 32-seed mean RMSE \emph{rises} $4.7\times$ above its single-frame median, jumping from $0.1684$ to $0.79711$ ($26.0\times$ and $24.8\times$ above \DRGen{} and \DRAdapt{}). Under infinite-variance heavy tails, a single extreme near-fold firefly in one of the 32 seeds dominates the multi-seed mean, confirming Theorem~\ref{thm:obstruction}'s non-concentration while bounded-variance DRiPPI concentrates cleanly and stays $2.5\times$--$2.6\times$ below SMS. \DRUF{} shows its expected smooth-tile interpolation bias ($+0.082\%$, $z=+9.41$; fold $-0.244\%$) while still achieving $1.5\times$ lower 32-seed RMSE than SPPM.
+
+\subsection{Equal-Time Convergence and Minimax Rate Verification}
+\label{sec:conv}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig_convergence_fp64.pdf}
+  \caption{FP64 rate verification on an isolated $A_2$ fold pixel across 20 budget levels per curve ($df=18$, 512 trials/point, 95\% bootstrap error bars, shared log-log axes). Thin dotted lines show exact theoretical slopes ($N^{-1/2}, N^{-3/4}, N^{-9/8}$) anchored at each cloud's geometric mean; inset boxes report empirical OLS slopes ($\pm$95\% Student-$t$ CI) and $R^2$ for both lit ($+0.25$~px) and dark ($-0.30$~px) fold offsets.}
+  \label{fig:conv_fp64}
+\end{figure*}
+
+Figure~\ref{fig:conv_gpu} plots single-seed equal-GPU-time Pareto sweeps on Sunlit Pool and Golden Ring, directly visualizing the asymptotic crossover predicted by Theorem~\ref{thm:minimax}. On Sunlit Pool, $L^2$ failure drives erratic spikes in both \SpecPoly{} (peaking at $1.1722$ RMSE) and SMS (peaking at $5.3334$ at $60.5$~ms). SPPM ($r_0^*$) starts strongly at $2.4$~ms ($0.1357$) before flattening along its $\Omega(N^{-1/6})$ plateau ($0.0722$ at $81.1$~ms). By contrast, \DRAdapt{} descends strictly monotonically from $0.1982$ ($9.1$~ms) to $0.0368$ ($66.9$~ms), crossing below SPPM near $15$--$20$~ms and finishing $2.0\times$ below SPPM in less GPU time ($3.6\times$ below \SpecPoly{} at $70.0$~ms); \DRGen{} similarly crosses below SPPM to $0.0526$ at $67.5$~ms.
+
+On Golden Ring, tuned SPPM flattens from $0.0095$ ($27.6$~ms) to $0.0071$ ($76.6$~ms), whereas \DRAdapt{} descends smoothly from $0.0152$ ($13.5$~ms) to $0.0039$ ($126.0$~ms), beating SPPM's $76.6$~ms floor in half the time ($0.0060$ at $38.1$~ms) and finishing $1.8\times$ below SPPM and $9.8\times$ below \SpecPoly{} ($0.0384$ at $156.2$~ms). Between \DRAdapt{}'s last two ring budgets ($N_{\text{fwd}}=160$ and $256$), integer rounding maps both to $k_{\text{sub}}=3$, leaving active fold pixels identical until $N_{\text{fwd}} \ge 294$ engages $k_{\text{sub}}=4$. Meanwhile, \DRUF{} anchors the $2.7$--$4.4$~ms interactive corner ($0.1277$ on pool at $3.1$~ms; $0.0147$ on ring at $4.4$~ms).
+
+% Queued at end of Page 13 so Table 4 + Figure 11 land together at top of Page 14 above Section 7.5
+\TableInstant
+
+\begin{figure*}[t]
+  \centering
+  \setlength{\tabcolsep}{1.5pt}
+  \renewcommand{\arraystretch}{0.96}
+  \scriptsize
+  \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}>{\raggedright\arraybackslash}m{0.092\textwidth}ccccc@{}}
+    & \textbf{Reference} & \textbf{\DRUF{} (Full)} & \textbf{\DRUF{} (1:1)} & \textbf{SPPM ($r_0^*$, 1:1)} & \textbf{\DRInst{} 0-ray (1:1)} \\[2pt]
+    \textbf{Sunlit Pool}\newline{\fontsize{6.2}{7.2}\selectfont(1-b.\ SDS)} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.139\textwidth]{figures/tiles/ab_pool_sds_ref_full.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.139\textwidth]{figures/tiles/ab_pool_sds_drippi_ultrafast_full.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.139\textwidth]{figures/tiles/ab_pool_sds_drippi_ultrafast_crop.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.139\textwidth]{figures/tiles/ab_pool_sds_sppm_crop.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.139\textwidth]{figures/tiles/ab_pool_sds_drippi_instant_crop.png}} \\[2pt]
+    & \rule{0pt}{7.5pt}max $L=30.8$ & $2.68$~ms ($373$~FPS) & $0.1827$ / $36.73$~dB & $0.1005$ / $30.98$~dB & $1.1098$ / $31.32$~dB (seams) \\[2.5pt]
+    \textbf{Golden Ring}\newline{\fontsize{6.2}{7.2}\selectfont($A_2$+$A_3$ SDS)} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.139\textwidth]{figures/tiles/ab_ring_sds_ref_full.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.139\textwidth]{figures/tiles/ab_ring_sds_drippi_ultrafast_full.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.139\textwidth]{figures/tiles/ab_ring_sds_drippi_ultrafast_crop.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.139\textwidth]{figures/tiles/ab_ring_sds_sppm_crop.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.139\textwidth]{figures/tiles/ab_ring_sds_drippi_instant_crop.png}} \\[2pt]
+    & \rule{0pt}{7.5pt}max $L=4.86$ & $3.66$~ms ($273$~FPS) & $0.0226$ / $40.46$~dB & $0.0092$ / $34.02$~dB & $0.1616$ / $29.51$~dB (cusp) \\[2.5pt]
+    \textbf{Refr.\ Crystal}\newline{\fontsize{6.2}{7.2}\selectfont(2-b.\ SDS)} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.139\textwidth]{figures/tiles/ab_crystal_sds_ref_full.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.139\textwidth]{figures/tiles/ab_crystal_sds_drippi_ultrafast_full.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.139\textwidth]{figures/tiles/ab_crystal_sds_drippi_ultrafast_crop.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.139\textwidth]{figures/tiles/ab_crystal_sds_sppm_crop.png}} &
+    \raisebox{-0.5\height}{\includegraphics[width=0.139\textwidth]{figures/tiles/ab_crystal_sds_drippi_instant_crop.png}} \\[2pt]
+    & \rule{0pt}{7.5pt}max $L=35.6$ & $11.68$~ms ($86$~FPS) & $0.2264$ / $34.38$~dB & $0.0355$ / $38.52$~dB & $0.4345$ / $24.05$~dB (steps)
+  \end{tabular*}
+  \caption{Real-time \DRUF{} versus SPPM ($r_0^*$) and our 0-ray negative ablation \DRInst{} at $768^2$ on RTX~4090 (1:1 insets framed in white; crop labels report linear HDR RMSE / sRGB PSNR). Retaining lightweight Pass-3 unfolded rays in \DRUF{} preserves crisp crests and cusp tips in 2.68--11.68~ms, whereas removing them in \DRInst{} saves only 11.9\%--25.9\% while fracturing $A_3$ cusps, introducing crossing seams, and leaving $8\times 8$ stairsteps.}
+  \label{fig:ablation}
+\end{figure*}
+
+Figure~\ref{fig:conv_fp64} confirms Theorem~\ref{thm:minimax} across 20 budget levels per curve ($df=18$, 512 trials per point, 1M-ray FP64 ground truth) on an isolated fold pixel. Empirical log-log slopes (with 95\% Student-$t$ CIs) match theory tightly: $-0.506\pm 0.010$ ($R^2=0.9984$; dark $-0.500\pm 0.009$, $R^2=0.9987$) for 1D-LHS, $-0.742\pm 0.011$ ($R^2=0.9990$; dark $-0.740\pm 0.016$, $R^2=0.9981$) for \textsf{General} (theory $-0.750$), and $-1.080\pm 0.022$ ($R^2=0.9982$; dark $-1.089\pm 0.024$, $R^2=0.9980$) for \textsf{Adaptive} (theory $-1.125$ boundary rate tempered slightly by $O(L_{\text{int}}N^{-1})$ interior variation). At equal ray count $N=1024$ (log-log interpolated), \textsf{Adaptive} achieves $2.64\times$ variance reduction over \textsf{General} ($2.49\times$ on the dark side).
+
+\subsection{Negative Ablation: \DRInst{} vs.\ \DRUF{}}
+\label{sec:ablation}
+
+Table~\ref{tab:instant} and Figure~\ref{fig:ablation} test whether replacing Pass-3 unfolded rays in \DRUF{} with zero-ray analytical slab quadrature (\DRInst{}) improves the real-time Pareto frontier. On all four smooth scenes, eliminating Pass-3 rays saves only 11.9\%--25.9\% GPU time (0.32--2.88~ms) because Tile Pass~1 discovery (plus G-buffer and Tile Pass~2 classification) already dominates frame cost, while degrading HDR RMSE by $1.92\times$--$8.22\times$, inflating flux error to $+11.01\%$ to $+18.82\%$ on the three 1-bounce smooth scenes ($-4.37\%$ on Refractive Crystal), and dropping PSNR by $-5.41$ to $-10.95$~dB. Visually (Figure~\ref{fig:ablation}, rightmost column), analytical slab quadrature fractures $A_3$ cusp tips (which violate the straight $A_2$ profile), introduces crossing seams where folds overlap, and leaves blocky $8\times 8$ stairsteps along non-fold crystal silhouettes. On coarse 36-Facet $C^0$ Crystal, skipping Pass-3 rays blindly saves 86.3\% ($5.39$~ms) at a $5.14\times$ RMSE increase, $-23.24\%$ flux collapse, and $-12.51$~dB PSNR drop. Retaining lightweight Pass-3 unfolded rays in \DRUF{} is therefore essential, confirming it as the empirical real-time Pareto knee.
+
+% =============================================================================
+\section{Limitations and Future Work}
+\label{sec:limit}
+% =============================================================================
+
+Our experiments mark clear regimes where DRiPPI excels and where forward or hybrid methods remain preferable. On wide direct-view \emph{SD} scenes (Direct Pool) where no eye-side interface obstructs forward connections, Global LT (\textsf{BDPT $t=1$}) avoids backward root-finding and achieves slightly lower linear HDR RMSE. Similarly, on zoomed-in 2-bounce solid refractive optics where a tight light cone hits the camera frustum with near-100\% efficiency (Refractive Crystal and 36-Facet $C^0$ Crystal), per-scene tuned SPPM outperforms 2-bounce continuous backward Newton in both RMSE and runtime. DRiPPI's primary advantage lies in 1-bounce SDS caustics, wide-frustum or close-up views where forward photons dilute, interactive real-time budgets ($2.7$--$11.7$~ms), and converged high-accuracy rendering where SPPM's kernel bias plateaus.
+
+On rougher glossy surfaces ($\alpha_g \gtrsim 0.03$) or wide area lights, standard BSDF and path-tracing next-event estimation integrate the smooth lobe directly without manifold root-finding or $1/J_\Phi$ division, making unfolding unnecessary once folds blur well beyond a pixel width. For conditional manifold solvers on wider area lights, although Proposition~\ref{prop:arealight} proves formal variance stays infinite for every $\sigma > 0$, the probability of landing inside an extreme singular tail shrinks as $O(\Delta/\sigma)$ so practical unfolding gains taper gradually; amortizing fold discovery across area-light samples remains future work.
+
+Our testbed simplifies receivers to analytic planes without post-specular visibility rays, but neither Eq.~\eqref{eq:sds_change_of_vars} nor Theorem~\ref{thm:mis_jacobian} depends on planarity. On any locally smooth 3D receiver manifold $\mathcal{M}_D$, both hold verbatim with surface-area Jacobians $J_\Phi = \mathrm{d}A/\mathrm{d}\boldsymbol{\omega}$ and $J_e = \mathrm{d}A/\mathrm{d}\mathbf{p}$: \texttt{EyePatch} stores a 3D AABB and local receiver tangent frame, and \texttt{drippi\_invert\_eye\_sds} takes $2\times 2$ tangent-plane Newton steps followed by a full 3D residual test $\|\Psi_{\text{eye}}(\mathbf{p}) - \mathbf{x}_0\|_3 \le \text{tol}$. Full-scene BVH tracing handles occlusion naturally on both legs (occluded forward rays miss $P$ and occluded eye rays fail inversion), while pixels straddling depth or occlusion silhouettes fail the diffeomorphism check and fall back cleanly to backward sampling.
+
+Finally, on coarse $C^0$ triangulated meshes and deep multi-bounce chains, DRiPPI inherits the root-discovery limitations of its continuous Newton defensive solver: discontinuous Phong normal derivatives across triangle creases cause $-2.1\%$ to $-3.8\%$ missed-root flux loss across all continuous Newton solvers, and narrow 2-bounce grazing TIR basins cause a $-0.3\%$ to $-0.6\%$ deficit with a $G=8$ seed grid. Replacing deterministic multi-start Newton with exact per-triangle algebraic root isolation~\cite{fan2024specular,fan2025bernstein} or learned manifold guiding~\cite{fan2023manifold}, implementing general occluded 3D receivers in the GPU testbed, pairing with spatiotemporal resampling~\cite{bitterli2020spatiotemporal,lin2022generalized,hong2025sample}, and relaxing the register-resident $K \le 2$ overlapping-fold cap at triple-fold junctions are direct next steps.
+
+% =============================================================================
+\section{Conclusion}
+% =============================================================================
+
+We presented DRiPPI Caustics, a camera-driven GPU integrator that removes caustic fold and cusp singularities by lifting fold-straddling SDS pixels onto the smooth phase-space sheet inside a 15-float parabolic light-direction pre-image $W_\omega$. Snapping to the local coalescing double-root vertex orients an area-preserving parabolic shear whose solid-angle Jacobian $\|\mathbf{r}\|^{-3}$ is exact in closed form, and cleared-$J_e$ Balance-Heuristic MIS cancels $J_\Phi = 0$ identically without splat buffers or atomics. Sharing one compact register-resident HLSL core across real-time (\DRUF{}, \DRFast{}) and offline (\DRGen{}, \DRAdapt{}) tiers, DRiPPI delivers both interactive frame rates and converged unbiased accuracy on complex 3D SDS caustics.
+
+\begin{acks}
+\textbf{Author Contribution and AI Assistance Disclosure.} The author is an independent researcher without institutional affiliation in computer graphics who initiated the project direction, posed the research questions, guided algorithmic design and verification checks, and assumes full scientific responsibility for auditing and releasing all artifacts. Formulation of the mathematical mechanisms, derivation and Lean~4 formalization of the theorems, implementation of the Vulkan/HLSL shaders and benchmark suite, independent verification audits, and manuscript drafting were carried out extensively using large-language-model coding and theorem-proving agents under the author's direction.
+\end{acks}
+
+% References at crisp ACM font size (natural two-column balance on Page 16)
+\renewcommand{\bibfont}{\fontsize{7.2}{8.0}\selectfont}
+\setlength{\bibsep}{0.5pt}
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+
+% =============================================================================
+% APPENDICES: STRICT 1-PAGE-PER-KERNEL + COMPLETE 16-MODULE LEAN 4 ACCOUNTING
+% =============================================================================
+\clearpage
+\appendix
+
+\section{Core Register-Resident HLSL Kernel (\texttt{drippi\_core.hlsli})}
+\label{app:core}
+Listing~\ref{lst:core} prints the complete 114-line core HLSL header (91 lines of code) shared by all four DRiPPI operating tiers on one unbroken page.
+
+\lstinputlisting[basicstyle=\ttfamily\fontsize{6.0}{7.0}\selectfont,caption={Complete core HLSL kernel (\texttt{src/shaders/drippi\_core.hlsli}, 114 total lines / 91 LOC).},label={lst:core}]{../src/shaders/drippi_core.hlsli}
+
+\clearpage
+\twocolumn
+\section{Baseline Implementations}
+\label{app:baselines}
+Listings~\ref{lst:specpoly} and~\ref{lst:sms} print our backward manifold baselines (\texttt{sds\_\allowbreak specpoly.hlsl}, 39 lines; \texttt{sds\_\allowbreak sms.hlsl}, 67 lines), and Listing~\ref{lst:sppm} prints our world-space SPPM shader (\texttt{sds\_\allowbreak sppm.hlsl}, 121 lines) on the following page.
+
+\lstinputlisting[basicstyle=\ttfamily\fontsize{5.8}{6.8}\selectfont,caption={Deterministic multi-root backward baseline (\texttt{src/shaders/sds\_specpoly.hlsl}, 39 lines).},label={lst:specpoly}]{../src/shaders/sds_specpoly.hlsl}
+
+\newpage
+\lstinputlisting[basicstyle=\ttfamily\fontsize{5.8}{6.8}\selectfont,caption={Specular Manifold Sampling baseline (\texttt{src/shaders/sds\_sms.hlsl}, 67 lines).},label={lst:sms}]{../src/shaders/sds_sms.hlsl}
+
+\clearpage
+\twocolumn
+\lstinputlisting[basicstyle=\ttfamily\fontsize{6.0}{7.0}\selectfont,caption={World-space SPPM baseline (\texttt{src/shaders/sds\_sppm.hlsl}, 121 lines): 2D-stratified cone emission, lock-free 1-based spatial hash grid, and Epanechnikov gather.},label={lst:sppm}]{../src/shaders/sds_sppm.hlsl}
+
+\clearpage
+\onecolumn
+\section{Module-by-Module Index of Lean~4 Proofs}
+\label{app:lean}
+Table~\ref{tab:lean} indexes all 108 theorems and supporting lemmas across the 16 Lean~4 modules in \texttt{proofs/DRiPPIProofs/}. Each module pairs its primary theorem(s) with the prerequisite lemmas and corollaries that compose them; supplementary modules formalize extended allocation, control-variate, and parallel complexity bounds.
+
+\begin{table}[h!]
+\centering
+\caption{Module-by-module index of the 108 Lean~4 theorems and supporting lemmas in \texttt{proofs/DRiPPIProofs/}.}
+\label{tab:lean}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.10}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lcll@{}}
+\toprule
+Lean~4 Module & Count & Primary Identifier(s) & Paper Result \& Supporting Lemma Role \\
+\midrule
+\texttt{PixelSpaceObstruction} & 9 & \texttt{pixel\_space\_transverse\_warp\_infinite\_variance}, & Theorem~\ref{thm:obstruction} (2D strip divergence, $A_3$ curvature blowup), \\
+ & & \texttt{a3\_cusp\_second\_deriv\_and\_curvature\_blowup} & Rolle fold necessity, open-set unfolding stability \\
+\texttt{AreaLightAndGlossy} & 5 & \texttt{area\_light\_marginal\_image\_bounded}, & Proposition~\ref{prop:arealight} (bounded $C^{0,1/2}$ marginal vs.\ $+\infty$ \\
+ & & \texttt{area\_light\_conditional\_backward\_mc\_infinite\_variance} & 2D conditional variance + conditional DRiPPI finite variance) \\
+\texttt{SDSTransportAndHierarchy} & 7 & \texttt{ak\_catastrophe\_in\_L1/not\_in\_L2}, & Section~\ref{sec:theory} ($A_k \in L^1\setminus L^2$, pinhole SDS LT $= 0$, eye folds) \\
+ & & \texttt{sppm\_fold\_cliff\_rmse\_lower\_bound} & and Theorem~\ref{thm:minimax} Part~3 (SPPM $\Omega(N^{-1/3}), \Omega(N^{-1/6})$) \\
+\texttt{FiniteVariance} & 5 & \texttt{a2\_fold\_uniform\_not\_in\_L2}, \texttt{drippi\_finite\_second\_moment} & $A_2$/$A_3$ $L^1\setminus L^2$ proofs + finite second moment in $W_\omega$ \\
+\midrule
+\texttt{ParabolicJacobian} & 7 & \texttt{parabolic\_lightdir\_solid\_angle\_jacobian} & Theorem~\ref{thm:mis_jacobian} Part~1 ($\mathrm{d}\boldsymbol{\omega}/\mathrm{d}\mathbf{a} = \|\mathbf{r}\|^{-3}$ + unit shear + \texttt{HasDerivAt}) \\
+\texttt{MIS} & 7 & \texttt{sds\_mis\_lintegral\_unbiased}, & Theorem~\ref{thm:mis_jacobian} Part~2 (single-fold \texttt{ENNReal} unbiasedness, \\
+ & & \texttt{truncated\_bernoulli\_strict\_bias} & fold cancellation, zero clipping bias, SMS truncation bias) \\
+\texttt{MultiFold} & 7 & \texttt{sds\_multifold\_mis\_lintegral\_unbiased}, & Theorem~\ref{thm:mis_jacobian} ($K$-fold MIS, $\cos^{-3}\theta_c$ PDF, frame invariance) \\
+ & & \texttt{sds\_adaptive\_cell\_mis\_lintegral\_unbiased} & and Section~\ref{sec:algo} ($R=2$ independent-mask cell MIS unbiasedness) \\
+\texttt{VarianceBounds} & 16 & \texttt{drippi\_hoeffding\_firefly\_tail\_bound}, & Theorem~\ref{thm:mis_jacobian} Part~3 (Popoviciu, Hoeffding firefly tails, \\
+ & & \texttt{a2/a3\_equal\_compute\_rmse\_drippi\_lt\_specpoly} & exact $A_2$/$A_3$ moments, equal-compute dominance lemmas) \\
+\texttt{SymplecticAtlas} & 8 & \texttt{universal\_unfolding\_preimage\_solves\_quadratic}, & Eqs.~\eqref{eq:folding_number}--\eqref{eq:universal_width} ($\mathcal{F}$, universal $r^*$, $O(N^{-1})$ smooth interior, \\
+ & & \texttt{caustic\_folding\_number\_identity} & two-chart MIS convexity and smooth atlas blending) \\
+\texttt{MinimaxOptimal} & 5 & \texttt{minimax\_nonadaptive\_2d\_boundary\_lower\_bound}, & Theorem~\ref{thm:minimax} Part~1 (pigeonhole/Rademacher $\Omega(N^{-3/4})$ core, \\
+ & & \texttt{drippi\_2d\_stratified\_matches\_minimax\_rate} & bump-area parameterized, Kahn-Marshall zero-variance oracle) \\
+\texttt{AdaptiveAndComplexity} & 7 & \texttt{adaptive\_1d\_boundary\_minimax\_lower\_bound}, & Theorem~\ref{thm:minimax} Part~2 ($\Omega(N^{-3/2})$ adaptive core, $R$-round \\
+ & & \texttt{fixed\_depth\_R\_round\_adaptive\_rate} & rate $\Theta(N^{-\frac{3}{2}(1-2^{-R})})$, Brent parallel work-depth crossover) \\
+\midrule
+\texttt{LyapunovSchmidt} & 5 & \texttt{ls\_fold\_vertex\_double\_root}, \texttt{fp32\_optimal\_step\_attained} & Section~\ref{sec:algo}: 1D double-root vertex snap, dark certification, $\varepsilon_{\text{LS}}$ \\
+\texttt{DRiPPIFast} & 4 & \texttt{taylor\_predictor\_folding\_number\_bound}, & Section~\ref{sec:algo}: \DRFast{} $\mathcal{F}_{\text{tile}}$ Newton contraction \\
+ & & \texttt{quadratic\_newton\_two\_step\_accuracy} & recurrences and AM-GM optimal tile size \\
+\texttt{DRiPPIInstant} & 2 & \texttt{instant\_slab\_intervalIntegral\_exact} & Section~\ref{sec:ablation}: exact FTC integral for rotated $A_2$ slabs \\
+\texttt{BeyondDRiPPI} & 8 & \texttt{veach\_balance\_heuristic\_optimal}, \texttt{stratified\_le\_iid} & Theorem~\ref{thm:mis_jacobian} Part~2 (Balance optimality) + CV/power-2 MIS bounds \\
+\texttt{OptimalConfiguration} & 6 & \texttt{optimal\_drippi\_sublinear\_backward\_ratio}, & Supplementary design bounds: optimal grid aspect ratio, \\
+ & & \texttt{optimal\_multifold\_2d\_strat\_allocation} & sublinear $N_2$ scaling, and $\rho^{3/2}$ box-tightness sensitivity \\
+\midrule
+\textbf{Total (16 modules)} & \textbf{108} & & \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\end{document}
